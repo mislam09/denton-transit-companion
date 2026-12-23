@@ -7,7 +7,9 @@ plugins {
 
 android {
     namespace = "io.github.mislam09.dentontransit"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "io.github.mislam09.dentontransit"

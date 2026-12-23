@@ -1,0 +1,196 @@
+package io.github.mislam09.dentontransit.ui.plan
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import io.github.mislam09.dentontransit.R
+import io.github.mislam09.dentontransit.core.gtfs.Stop
+import io.github.mislam09.dentontransit.core.planner.NoJourneyReason
+import io.github.mislam09.dentontransit.core.planner.TimeConstraint
+import io.github.mislam09.dentontransit.ui.Navigator
+import io.github.mislam09.dentontransit.ui.common.DateButton
+import io.github.mislam09.dentontransit.ui.common.FootNote
+import io.github.mislam09.dentontransit.ui.common.IconAction
+import io.github.mislam09.dentontransit.ui.common.LoadingBox
+import io.github.mislam09.dentontransit.ui.common.LocalFormats
+import io.github.mislam09.dentontransit.ui.common.Notice
+import io.github.mislam09.dentontransit.ui.common.Panel
+import io.github.mislam09.dentontransit.ui.common.Screen
+import io.github.mislam09.dentontransit.ui.common.ScreenTitle
+import io.github.mislam09.dentontransit.ui.common.TimeButton
+import io.github.mislam09.dentontransit.ui.search.StopPicker
+
+private enum class End { FROM, TO }
+
+@Composable
+fun PlanScreen(state: PlanState?, viewModel: PlanViewModel, navigator: Navigator) {
+    var choosing by rememberSaveable { mutableStateOf<End?>(null) }
+    if (state != null && choosing != null) {
+        BackHandler { choosing = null }
+        StopPicker(
+            title = stringResource(if (choosing == End.FROM) R.string.choose_from else R.string.choose_to),
+            schedule = state.schedule,
+            onBack = { choosing = null },
+            onChoose = { stopId ->
+                if (choosing == End.FROM) viewModel.setFrom(stopId) else viewModel.setTo(stopId)
+                choosing = null
+            },
+        )
+        return
+    }
+    Screen(title = { ScreenTitle(stringResource(R.string.plan_title)) }, onBack = navigator.backFromTab()) { padding ->
+        if (state == null) return@Screen LoadingBox(Modifier.padding(padding))
+        LazyColumn(
+            Modifier.padding(padding),
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item { EndsPanel(state, viewModel, onChoose = { choosing = it }) }
+            item { WhenControls(state, viewModel) }
+            when (val outcome = state.outcome) {
+                PlanOutcome.Incomplete -> item { FootNote(stringResource(R.string.plan_incomplete)) }
+                PlanOutcome.Searching -> item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                is PlanOutcome.NotFound -> item { NotFoundNotice(outcome, state, viewModel) }
+                is PlanOutcome.Found -> {
+                    itemsIndexed(outcome.journeys, key = { _, it -> "${it.departure}/${it.arrival}/${it.legs.size}" }) {
+                            index, journey ->
+                        JourneyCard(
+                            journey = journey,
+                            schedule = state.schedule,
+                            deadline = state.deadline.takeIf { state.constraint == TimeConstraint.ARRIVE_BY },
+                            initiallyOpen = index == 0,
+                            onOpenRide = { navigator.openTrip(it.trip.id, it.serviceDate, it.board.stopId) },
+                        )
+                    }
+                    item {
+                        if (outcome.mayHaveEarlier) {
+                            OutlinedButton(viewModel::showEarlier, Modifier.fillMaxWidth()) {
+                                Text(stringResource(R.string.show_earlier))
+                            }
+                        }
+                        FootNote(stringResource(R.string.plan_footnote))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EndsPanel(state: PlanState, viewModel: PlanViewModel, onChoose: (End) -> Unit) {
+    Panel {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                EndRow(R.string.from, state.from) { onChoose(End.FROM) }
+                HorizontalDivider(Modifier.padding(start = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                EndRow(R.string.to, state.to) { onChoose(End.TO) }
+            }
+            IconAction(R.drawable.ic_swap, R.string.swap_direction, viewModel::swap)
+        }
+    }
+}
+
+@Composable
+private fun EndRow(label: Int, stop: Stop?, onClick: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClickLabel = stringResource(R.string.change), onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+    ) {
+        Text(
+            stringResource(label),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            stop?.name ?: stringResource(R.string.choose_stop),
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (stop == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun WhenControls(state: PlanState, viewModel: PlanViewModel) {
+    val calendar = state.schedule.calendar
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            val options = listOf(
+                TimeConstraint.ARRIVE_BY to R.string.arrive_by,
+                TimeConstraint.DEPART_AFTER to R.string.leave_after,
+            )
+            options.forEachIndexed { index, (constraint, label) ->
+                SegmentedButton(
+                    selected = state.constraint == constraint,
+                    onClick = { viewModel.setConstraint(constraint) },
+                    shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                ) { Text(stringResource(label)) }
+            }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TimeButton(state.time, viewModel::setTime)
+            DateButton(state.date, state.today, calendar.firstDate..calendar.lastDate, viewModel::setDate)
+        }
+    }
+}
+
+@Composable
+private fun NotFoundNotice(outcome: PlanOutcome.NotFound, state: PlanState, viewModel: PlanViewModel) {
+    val formats = LocalFormats.current
+    val time = formats.time(state.time)
+    val date = formats.date(state.date)
+    val (title, text) = when (val reason = outcome.reason) {
+        NoJourneyReason.SamePlace -> stringResource(R.string.same_place) to stringResource(R.string.same_place_text)
+        NoJourneyReason.NoServiceThatDay ->
+            stringResource(R.string.no_service_that_day, date) to stringResource(R.string.no_service_that_day_text)
+        is NoJourneyReason.OutsideSchedule -> stringResource(R.string.outside_schedule, date) to stringResource(
+            R.string.outside_schedule_text, formats.fullDate(reason.firstDate), formats.fullDate(reason.lastDate),
+        )
+        is NoJourneyReason.DeadlineTooEarly -> stringResource(R.string.deadline_too_early, time) to
+            stringResource(R.string.deadline_too_early_text, formats.time(reason.earliestArrival), date)
+        NoJourneyReason.NoConnection -> when (state.constraint) {
+            TimeConstraint.ARRIVE_BY -> stringResource(R.string.no_connection_by, time, date)
+            TimeConstraint.DEPART_AFTER -> stringResource(R.string.no_connection_after, time, date)
+        } to stringResource(R.string.no_connection_text)
+    }
+    val next = outcome.nextDate
+    Notice(
+        title = title,
+        text = if (next == null && outcome.reason != NoJourneyReason.SamePlace) {
+            text + " " + stringResource(R.string.no_later_date)
+        } else {
+            text
+        },
+        action = next?.let { stringResource(R.string.try_date, formats.date(it)) },
+        onAction = { next?.let(viewModel::setDate) },
+    )
+}

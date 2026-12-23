@@ -1,4 +1,185 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Denton Transit</string>
+
+    <!-- Shared -->
+    <string name="back">Back</string>
+    <string name="ok">OK</string>
+    <string name="cancel">Cancel</string>
+    <string name="loading">Loading</string>
+    <string name="today_date">Today, %1$s</string>
+    <string name="duration_minutes">%1$d min</string>
+    <string name="duration_hours_minutes">%1$d h %2$d min</string>
+    <string name="approximate">approx.</string>
+    <string name="towards">to %1$s</string>
+    <string name="sign">Sign: %1$s</string>
+    <string name="pickup_by_arrangement">Arrange with DCTA first</string>
+    <string name="route_badge_description">Route %1$s</string>
+    <string name="route_between">%1$s \u2013 %2$s</string>
+    <string name="trip_from_to">%1$s to %2$s</string>
+    <string name="scheduled_footnote">All times are from the published schedule, not live tracking. \u201capprox.\u201d marks stops where the bus is not held to its time.</string>
+    <string name="scheduled_departures">Scheduled departures</string>
+    <string name="show_date">Show %1$s</string>
+    <string name="routes">Routes</string>
+    <string name="stops">Stops</string>
+
+    <!-- Tabs -->
+    <string name="tab_home">Home</string>
+    <string name="tab_plan">Plan</string>
+    <string name="tab_search">Search</string>
+
+    <!-- Home -->
+    <string name="from_place">From %1$s</string>
+    <string name="to_place">to %1$s</string>
+    <string name="main_campus">Main Campus (%1$s)</string>
+    <string name="swap_direction">Swap direction</string>
+    <string name="campus_next_departures">Next scheduled direct trips today</string>
+    <string name="campus_next_service">No more direct trips today. Next: %1$s</string>
+    <string name="campus_no_more_service">No direct trips are left in this schedule.</string>
+    <string name="campus_ride_detail">%1$s, arrives %2$s</string>
+    <string name="campus_missing">Campus trips are not available</string>
+    <string name="campus_missing_text">The current schedule has no stop named UNT Transfer or Discovery Park.</string>
+    <string name="class_at">Class at</string>
+    <string name="plan_today">Plan for today</string>
+    <string name="plan_for_date">Plan for %1$s</string>
+    <string name="saved_stops">Saved stops</string>
+    <string name="saved_stops_empty">Open a stop and tap the star to see its next departures here.</string>
+    <string name="your_routes">Your routes</string>
+    <string name="your_routes_empty">Routes you open often appear here. Star a route to keep it at the top.</string>
+    <string name="recent_trips">Recent trips</string>
+    <string name="pinned">Starred</string>
+    <string name="arrive_by_time">Arrive by %1$s</string>
+    <string name="no_more_departures">No departures are left in this schedule.</string>
+    <string name="no_more_departures_today">No more departures today. Next: %1$s</string>
+    <string name="stop_not_in_schedule">This stop is not in the current schedule.</string>
+    <string name="route_not_in_schedule">This route is not in the current schedule.</string>
+    <string name="remove_saved_stop">Remove saved stop</string>
+    <string name="remove_route">Remove route from this list</string>
+    <string name="remove_trip">Remove trip from this list</string>
+    <string name="notice_ended">This schedule ended on %1$s</string>
+    <string name="notice_ended_text">The app shows no departures after that date. Check for a newer schedule.</string>
+    <string name="notice_not_started">This schedule starts on %1$s</string>
+    <string name="notice_not_started_text">There are no departures before that date.</string>
+    <string name="notice_ends_soon">This schedule ends on %1$s</string>
+    <string name="notice_ends_soon_text">Dates after that need a newer schedule from DCTA.</string>
+    <string name="notice_not_checked">Last checked on %1$s</string>
+    <string name="notice_not_checked_text">DCTA may have changed the schedule since then.</string>
+
+    <!-- Plan -->
+    <string name="plan_title">Plan a trip</string>
+    <string name="from">From</string>
+    <string name="to">To</string>
+    <string name="change">change</string>
+    <string name="choose_stop">Choose a stop</string>
+    <string name="choose_from">Where from?</string>
+    <string name="choose_to">Where to?</string>
+    <string name="arrive_by">Arrive by</string>
+    <string name="leave_after">Leave after</string>
+    <string name="plan_incomplete">Choose where the trip starts and ends.</string>
+    <string name="show_earlier">Show earlier trips</string>
+    <string name="plan_footnote">Times are from the published schedule, not live tracking. Walks are estimates from straight-line distance. Each change of bus allows at least 2 minutes plus the walk.</string>
+    <string name="same_place">These are the same place</string>
+    <string name="same_place_text">Choose a different start or end.</string>
+    <string name="no_service_that_day">No service on %1$s</string>
+    <string name="no_service_that_day_text">No DCTA route in this schedule runs on that date.</string>
+    <string name="outside_schedule">%1$s is outside this schedule</string>
+    <string name="outside_schedule_text">The downloaded schedule covers %1$s to %2$s.</string>
+    <string name="deadline_too_early">Nothing arrives by %1$s</string>
+    <string name="deadline_too_early_text">The earliest arrival is %1$s on %2$s.</string>
+    <string name="no_connection_by">No trip arrives by %1$s on %2$s</string>
+    <string name="no_connection_after">No trip leaves after %1$s on %2$s</string>
+    <string name="no_connection_text">These stops have no connection within four hours of that time.</string>
+    <string name="no_later_date">No later date in this schedule works either.</string>
+    <string name="try_date">Try %1$s</string>
+    <string name="leave_arrive">%1$s \u2192 %2$s</string>
+    <string name="walk_only">Walk only</string>
+    <string name="direct">Direct</string>
+    <plurals name="transfers">
+        <item quantity="one">%1$d transfer</item>
+        <item quantity="other">%1$d transfers</item>
+    </plurals>
+    <string name="walk_total">%1$s walk</string>
+    <string name="time_to_spare">%1$s to spare</string>
+    <string name="expanded">Steps shown</string>
+    <string name="collapsed">Steps hidden</string>
+    <string name="walk_step">Walk about %1$s to %2$s</string>
+    <string name="board_step">Board at %1$s</string>
+    <string name="alight_step">Get off at %1$s</string>
+    <plurals name="stops_ridden">
+        <item quantity="one">Ride %1$d stop, show all times</item>
+        <item quantity="other">Ride %1$d stops, show all times</item>
+    </plurals>
+
+    <!-- Search -->
+    <string name="search_title">Search</string>
+    <string name="search_label">Route, stop, street or stop number</string>
+    <string name="search_stops_label">Stop, street or stop number</string>
+    <string name="clear_search">Clear search</string>
+    <string name="nothing_found">Nothing matches \u201c%1$s\u201d.</string>
+    <string name="no_routes_here">No scheduled service</string>
+
+    <!-- Stop -->
+    <string name="save_stop">Save stop</string>
+    <string name="plan_from_here">Plan from here</string>
+    <string name="plan_to_here">Plan to here</string>
+    <string name="bay_of">Bay at %1$s</string>
+    <string name="stop_code">Stop %1$s</string>
+    <string name="wheelchair_yes">Wheelchair accessible</string>
+    <string name="wheelchair_no">Not wheelchair accessible</string>
+    <string name="no_departures_on_route">No departures on this route.</string>
+    <string name="no_more_departures_title">No more departures today</string>
+    <string name="no_departures_on">No departures on %1$s</string>
+
+    <!-- Route -->
+    <string name="pin_route">Star route</string>
+    <string name="unpin_route">Remove star from route</string>
+    <string name="route_not_running">This route does not run on %1$s</string>
+    <string name="route_no_later_service">It has no later service in this schedule.</string>
+    <string name="scheduled_from">Scheduled from %1$s</string>
+    <string name="show_trip">show trip</string>
+
+    <!-- Trip -->
+    <string name="scheduled_on">Scheduled for %1$s</string>
+    <string name="your_stop">Your stop</string>
+    <string name="drop_off_only">Drop-off only</string>
+    <string name="pickup_only">Pick-up only</string>
+    <string name="trip_not_in_schedule">This trip is not in the current schedule</string>
+    <string name="trip_not_in_schedule_text">The schedule was updated. Go back to see current departures.</string>
+
+    <!-- Schedule and about -->
+    <string name="schedule_and_about">Schedule and about</string>
+    <string name="info_agency">Published by</string>
+    <string name="info_version">Version</string>
+    <string name="info_dates">Valid</string>
+    <string name="date_range">%1$s to %2$s</string>
+    <string name="info_downloaded">Downloaded</string>
+    <string name="info_checked">Last checked for changes</string>
+    <string name="info_contents">Contents</string>
+    <string name="info_contents_value">%1$d routes, %2$d stops, %3$d trips</string>
+    <string name="check_for_update">Check for update</string>
+    <string name="checking">Checking for a new schedule\u2026</string>
+    <string name="downloading">Downloading the schedule\u2026</string>
+    <string name="importing">Importing the schedule\u2026</string>
+    <string name="update_installed">A new schedule was installed.</string>
+    <string name="update_not_needed">You have the current schedule.</string>
+    <string name="update_failed">The update failed</string>
+    <string name="old_schedule_kept">Your downloaded schedule is unchanged.</string>
+    <string name="failure_no_connection">The schedule could not be downloaded. Check your internet connection.</string>
+    <string name="failure_server">The schedule server is not available right now.</string>
+    <string name="failure_invalid">The downloaded file is not a usable schedule.</string>
+    <string name="failure_storage">The schedule could not be stored. Check that the phone has free space.</string>
+    <string name="about">About</string>
+    <string name="about_unofficial">This is an unofficial app. It is not made or endorsed by DCTA or the University of North Texas.</string>
+    <string name="about_scheduled">Every time shown is a scheduled time. The app does not know where buses are or whether they are late. Check with DCTA before a trip that matters.</string>
+    <string name="about_walking">Walking times are estimates. The schedule has no walking paths or transfer times.</string>
+    <string name="about_data">Schedule data: Denton County Transportation Authority (DCTA), published for public use. It is stored on this phone and works offline.</string>
+    <string name="about_phone">DCTA customer service: %1$s</string>
+    <string name="open_dcta">Open dcta.net</string>
+    <string name="open_project">Source code and licenses</string>
+    <string name="app_version">App version %1$s</string>
+    <string name="first_download_title">Get the DCTA schedule</string>
+    <string name="first_download_text">The app downloads the published bus and train schedule once, then works offline. It is under 1 MB.</string>
+    <string name="first_download_failed">No schedule yet</string>
+    <string name="first_download_waits">The download also starts by itself when the phone is back online.</string>
+    <string name="try_again">Try again</string>
 </resources>
