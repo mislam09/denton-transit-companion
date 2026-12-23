@@ -104,6 +104,9 @@ fun RouteBadge(route: RouteEntity, modifier: Modifier = Modifier) {
     )
 }
 
+/** The least height of anything that can be tapped. */
+val MinimumTapHeight = 48.dp
+
 /** A grouped list on a raised surface. */
 @Composable
 fun Panel(modifier: Modifier = Modifier, content: @Composable () -> Unit) {

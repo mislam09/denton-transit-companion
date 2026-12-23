@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -33,6 +34,7 @@ import io.github.mislam09.dentontransit.ui.common.FootNote
 import io.github.mislam09.dentontransit.ui.common.ListDivider
 import io.github.mislam09.dentontransit.ui.common.LoadingBox
 import io.github.mislam09.dentontransit.ui.common.LocalFormats
+import io.github.mislam09.dentontransit.ui.common.MinimumTapHeight
 import io.github.mislam09.dentontransit.ui.common.Notice
 import io.github.mislam09.dentontransit.ui.common.RouteBadge
 import io.github.mislam09.dentontransit.ui.common.ScheduledTime
@@ -135,6 +137,7 @@ private fun CallRow(call: TripDetails.Call, isLast: Boolean, isBoarding: Boolean
             .fillMaxWidth()
             .background(if (isBoarding) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
             .clickable(onClick = onClick)
+            .heightIn(min = MinimumTapHeight)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,

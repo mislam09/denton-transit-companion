@@ -8,7 +8,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectableGroup
@@ -35,6 +36,7 @@ import io.github.mislam09.dentontransit.ui.common.ListDivider
 import io.github.mislam09.dentontransit.ui.common.ListRow
 import io.github.mislam09.dentontransit.ui.common.LoadingBox
 import io.github.mislam09.dentontransit.ui.common.LocalFormats
+import io.github.mislam09.dentontransit.ui.common.MinimumTapHeight
 import io.github.mislam09.dentontransit.ui.common.Notice
 import io.github.mislam09.dentontransit.ui.common.RouteBadge
 import io.github.mislam09.dentontransit.ui.common.Screen
@@ -143,8 +145,8 @@ private fun Starts(direction: RouteDirection, state: RouteState.Ready, navigator
                         .clickable(onClickLabel = stringResource(R.string.show_trip)) {
                             navigator.openTrip(start.tripId, state.date, direction.stops.first().id)
                         }
-                        .widthIn(min = 88.dp)
-                        .padding(vertical = 12.dp),
+                        .sizeIn(minWidth = 88.dp, minHeight = MinimumTapHeight)
+                        .wrapContentHeight(),
                     style = TimeStyle.copy(fontSize = MaterialTheme.typography.bodyLarge.fontSize),
                     fontWeight = if (passed) FontWeight.Normal else FontWeight.SemiBold,
                     color = if (passed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
