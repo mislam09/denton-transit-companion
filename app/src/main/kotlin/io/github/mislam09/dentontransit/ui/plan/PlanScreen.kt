@@ -49,6 +49,7 @@ import io.github.mislam09.dentontransit.ui.common.Panel
 import io.github.mislam09.dentontransit.ui.common.Screen
 import io.github.mislam09.dentontransit.ui.common.ScreenTitle
 import io.github.mislam09.dentontransit.ui.common.TimeButton
+import io.github.mislam09.dentontransit.ui.common.roundUpToMinute
 import io.github.mislam09.dentontransit.ui.search.StopPicker
 import java.time.Instant
 
@@ -222,10 +223,11 @@ private fun NotFoundNotice(result: PlanResult.NotFound, state: PlanState, viewMo
         is NoJourneyReason.OutsideSchedule -> stringResource(R.string.outside_schedule, date) to stringResource(
             R.string.outside_schedule_text, formats.fullDate(reason.firstDate), formats.fullDate(reason.lastDate),
         )
-        is NoJourneyReason.DeadlineTooEarly -> stringResource(R.string.deadline_too_early, time) to
-            stringResource(
-                R.string.deadline_too_early_text, formats.time(reason.earliestArrival), dateOf(reason.earliestArrival),
-            )
+        is NoJourneyReason.DeadlineTooEarly -> {
+            val earliest = reason.earliestArrival.roundUpToMinute()
+            stringResource(R.string.deadline_too_early, time) to
+                stringResource(R.string.deadline_too_early_text, formats.time(earliest), dateOf(earliest))
+        }
         is NoJourneyReason.LastTripLeft -> {
             val last = formats.time(reason.departure)
             when {

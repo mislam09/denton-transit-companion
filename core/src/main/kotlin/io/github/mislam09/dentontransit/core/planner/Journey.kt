@@ -35,7 +35,6 @@ data class RideLeg(
 data class Journey(val legs: List<Leg>) {
     val departure: Instant get() = legs.first().departure
     val arrival: Instant get() = legs.last().arrival
-    val duration: Duration get() = Duration.between(departure, arrival)
     val rides: List<RideLeg> get() = legs.filterIsInstance<RideLeg>()
     val transfers: Int get() = (rides.size - 1).coerceAtLeast(0)
     val walkSeconds: Int

@@ -40,8 +40,10 @@ import io.github.mislam09.dentontransit.ui.common.Panel
 import io.github.mislam09.dentontransit.ui.common.RouteBadge
 import io.github.mislam09.dentontransit.ui.common.TimeStyle
 import io.github.mislam09.dentontransit.ui.common.durationText
+import io.github.mislam09.dentontransit.ui.common.roundUpToMinute
 import java.time.Duration
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 
 @Composable
 fun JourneyCard(
@@ -76,16 +78,19 @@ fun JourneyCard(
 @Composable
 private fun Summary(journey: Journey, schedule: Schedule, deadline: Instant?, modifier: Modifier) {
     val formats = LocalFormats.current
+    // The duration and the time to spare are taken from the times on the card, so that they add up.
+    val departure = journey.departure.truncatedTo(ChronoUnit.MINUTES)
+    val arrival = journey.arrival.roundUpToMinute()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
-            stringResource(R.string.leave_arrive, formats.time(journey.departure), formats.time(journey.arrival)),
+            stringResource(R.string.leave_arrive, formats.time(departure), formats.time(arrival)),
             style = TimeStyle,
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             for (ride in journey.rides) RouteBadge(schedule.routes.getValue(ride.trip.routeId))
         }
         val facts = listOfNotNull(
-            durationText(journey.duration),
+            durationText(Duration.between(departure, arrival)),
             when {
                 journey.rides.isEmpty() -> stringResource(R.string.walk_only)
                 journey.transfers == 0 -> stringResource(R.string.direct)
@@ -93,7 +98,7 @@ private fun Summary(journey: Journey, schedule: Schedule, deadline: Instant?, mo
             },
             journey.walkSeconds.takeIf { it > 0 && journey.rides.isNotEmpty() }
                 ?.let { stringResource(R.string.walk_total, durationText(Duration.ofSeconds(it.toLong()))) },
-            deadline?.let { Duration.between(journey.arrival, it).toMinutes() }?.takeIf { it > 0 }
+            deadline?.let { Duration.between(arrival, it).toMinutes() }?.takeIf { it > 0 }
                 ?.let { stringResource(R.string.time_to_spare, durationText(Duration.ofMinutes(it))) },
         )
         Text(

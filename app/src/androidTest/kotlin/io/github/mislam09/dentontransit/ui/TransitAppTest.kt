@@ -125,6 +125,23 @@ class TransitAppTest {
     }
 
     @Test
+    fun aTripThatEndsWithAWalkShowsTheMinuteItIsOver() {
+        open(at = "2027-01-16T09:00")
+        waitFor("Saved stops")
+        val trip = RecentTripEntity(
+            "839071", "2501909", "NB Cardinal @ McKinney", "NCTC Campus", arriveByMinute = 23 * 60, lastUsedAt = 1,
+        )
+        runBlocking { container!!.saved.recordTrip(trip) }
+        waitFor("Recent trips")
+        compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("NB Cardinal @ McKinney to NCTC Campus"))
+        tap("NB Cardinal @ McKinney to NCTC Campus")
+        // The walk from the last stop ends some seconds after 6:39.
+        waitFor("6:19 PM \u2192 6:40 PM")
+        compose.onNodeWithText("21 min \u00b7", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("4 h 20 min to spare", substring = true).assertIsDisplayed()
+    }
+
+    @Test
     fun aStopFoundBySearchCanBeSavedToHome() {
         open(at = "2027-01-13T08:05")
         tap("Search")
