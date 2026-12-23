@@ -93,9 +93,9 @@ headsign beside it.
 ./gradlew :app:connectedDebugAndroidTest                     # needs a device or emulator
 ```
 
-- The planner is compared with a brute-force search that shares none of its code except the walking estimate: on 1,000
-  random networks for "arrive by" and 2,000 for "leave after", with overtaking trips, midnight crossings and transfer rules, and on up to 60 random searches of the
-  real DCTA schedule, limited to two rides within 90 minutes.
+- The planner is compared with a brute-force search that shares none of its code except the walking estimate. This runs
+  on random networks with overtaking trips, midnight crossings and transfer rules (1,000 for "arrive by" and 2,000 for
+  "leave after"), and on up to 60 random searches of the real DCTA schedule, limited to two rides within 90 minutes.
 - Schedule tests run on an unmodified copy of the feed DCTA published on 17 December 2026. The expected values were
   read from its tables.
 - Device tests cover the import, failed updates, queries around midnight and the main user flows, on Android 8.0 and 16
