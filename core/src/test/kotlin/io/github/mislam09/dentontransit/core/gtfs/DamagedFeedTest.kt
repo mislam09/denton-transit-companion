@@ -98,9 +98,26 @@ class DamagedFeedTest {
     }
 
     @Test
+    fun `losing a whole route rejects the feed, however few trips it has`() {
+        // NTX has 8 of the 1845 trips, well within the share that may be left out.
+        assertContains(rejection("routes", without("19659,")), "route 19659")
+        assertContains(rejection("stops") { rows -> rows.filterNot { "TM North Park" in it } }, "route 19659")
+    }
+
+    @Test
+    fun `losing a whole service rejects the feed, however few trips it has`() {
+        // Five trips on routes that keep all their others, in a service that the calendar has lost.
+        val extraService = { rows: List<String> ->
+            val moved = rows.filter { ",Spring-Weekday," in it }.take(5).toSet()
+            rows.map { if (it in moved) it.replace(",Spring-Weekday,", ",Extra,") else it }
+        }
+        assertContains(rejection("trips", extraService), "service Extra")
+    }
+
+    @Test
     fun `up to one trip in a hundred can be left out`() {
         fun withoutRoute(count: Int) = { rows: List<String> ->
-            rows.mapIndexed { index, row -> if (index in 1..count) row.replaceFirst(Regex(",\\d+,"), ",none,") else row }
+            rows.mapIndexed { index, row -> if (index in 1..count) row.replaceFirst(Regex(",\\d+,"), ",,") else row }
         }
         val result = read("trips", withoutRoute(18))
         assertEquals(1845 - 18, result.feed.trips.size)

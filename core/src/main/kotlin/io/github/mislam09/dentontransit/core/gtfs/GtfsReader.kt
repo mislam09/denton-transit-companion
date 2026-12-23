@@ -15,8 +15,8 @@ import java.util.zip.ZipFile
 class InvalidFeedException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /**
- * [skippedRows] counts the records left out, by table. A feed that would lose more than one trip in a hundred, or any
- * part of its calendar, is rejected instead.
+ * [skippedRows] counts the records left out, by table. A feed that would lose more than one trip in a hundred, a whole
+ * route or service, or any part of its calendar, is rejected instead.
  */
 data class GtfsReadResult(val feed: GtfsFeed, val skippedRows: Map<String, Int>)
 
@@ -57,6 +57,10 @@ object GtfsReader {
 
         /** Trips that any table mentions but that cannot be shown. A row without a trip id stands for one trip. */
         private val unusableTrips = HashSet<String>()
+
+        /** What the rows of trips.txt refer to, whether or not the other tables define it. */
+        private val routesInUse = LinkedHashSet<String>()
+        private val servicesInUse = LinkedHashSet<String>()
 
         fun parse(): GtfsReadResult {
             val agency = readAgency()
@@ -200,6 +204,8 @@ object GtfsReader {
                 val id = row["trip_id"]
                 val routeId = row["route_id"]
                 val serviceId = row["service_id"]
+                routeId?.let(routesInUse::add)
+                serviceId?.let(servicesInUse::add)
                 if (id == null || id in headers || routeId !in routes || serviceId !in services) {
                     unusableTrips += id ?: "trips.txt line ${row.line}"
                     return@table
@@ -284,6 +290,10 @@ object GtfsReader {
             if (unusableTrips.size > total * MAX_UNUSABLE_TRIP_SHARE) {
                 throw InvalidFeedException("${unusableTrips.size} of $total trips in the schedule are unusable.")
             }
+            // A small route fits within that share, but its riders would be told that it does not exist.
+            val lost = (routesInUse - trips.mapTo(HashSet(), Trip::routeId)).map { "route $it" } +
+                (servicesInUse - trips.mapTo(HashSet(), Trip::serviceId)).map { "service $it" }
+            if (lost.isNotEmpty()) throw InvalidFeedException("The schedule has no usable trip for ${lost.joinToString()}.")
             if (unusableTrips.isNotEmpty()) skipped["trips"] = unusableTrips.size
             return trips
         }
