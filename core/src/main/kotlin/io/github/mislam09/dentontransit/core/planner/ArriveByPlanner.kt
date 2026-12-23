@@ -5,7 +5,7 @@ import java.time.Instant
 /**
  * Finds the best journeys that reach a destination by a deadline.
  *
- * This is multi-criteria RAPTOR (Delling, Pajor and Werneck, 2012) run backwards from the destination. Round k
+ * This is multi-criteria RAPTOR (Delling, Pajor and Werneck, 2015) run backwards from the destination. Round k
  * extends journeys to k rides. Each stop keeps the labels that no other label beats on both latest arrival and
  * walking, so the result is the exact Pareto set over latest departure, number of rides and walking time.
  */
