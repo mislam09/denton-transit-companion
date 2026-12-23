@@ -66,7 +66,8 @@ reported as such.
 backwards from the deadline. It finds the exact Pareto set over latest departure, number of rides and walking time for
 up to four rides, starting at most four hours before the deadline. The app then hides options that save only a few steps
 by leaving much earlier. "Leave after" finds the earliest arrival by bisecting on the deadline, so there is one search
-to get right instead of two.
+to get right instead of two. It also offers trips that arrive up to 15 minutes later if they save a transfer or at least
+three minutes of walking, so a direct bus is not hidden by a trip that arrives a minute sooner.
 
 **Names.** Route names in DCTA's feed are single end points ("Morse Transfer" for route R3), and its bus headsigns name
 the line and are the same in both directions. The app works out where each trip goes from its last stop and shows the
@@ -93,7 +94,7 @@ headsign beside it.
 ```
 
 - The planner is compared with a brute-force search that shares none of its code except the walking estimate: on 1,000
-  random networks with overtaking trips, midnight crossings and transfer rules, and on up to 60 random searches of the
+  random networks for "arrive by" and 2,000 for "leave after", with overtaking trips, midnight crossings and transfer rules, and on up to 60 random searches of the
   real DCTA schedule, limited to two rides within 90 minutes.
 - Schedule tests run on an unmodified copy of the feed DCTA published on 17 December 2026. The expected values were
   read from its tables.
@@ -106,12 +107,13 @@ headsign beside it.
 
 | Step | Median | 95th percentile |
 | --- | --- | --- |
-| Read and validate the feed | 23.0 ms | 31.5 ms |
-| Build the planner's timetable | 3.1 ms | 4.0 ms |
-| Plan "arrive by", 2,000 random trips | 0.20 ms | 0.48 ms |
-| Plan "leave after", 2,000 random trips | 1.13 ms | 3.07 ms |
+| Read and validate the feed | 24.5 ms | 34.4 ms |
+| Build the planner's timetable | 3.2 ms | 4.5 ms |
+| Plan "arrive by", 2,000 random trips | 0.20 ms | 0.53 ms |
+| Plan "leave after", 2,000 random trips | 1.42 ms | 5.74 ms |
 
-A phone is slower than this. These figures compare changes to the code, not what a rider will see.
+This is the middle one of three runs, on a machine that was busy with other work, which mostly affects the 95th
+percentile. A phone is slower than this. These figures compare changes to the code, not what a rider will see.
 
 ## Data and licenses
 
