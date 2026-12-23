@@ -48,7 +48,7 @@ sealed interface PlanOutcome {
 
     data object Searching : PlanOutcome
 
-    data class Found(val journeys: List<Journey>, val mayHaveEarlier: Boolean) : PlanOutcome
+    data class Found(val journeys: List<Journey>, val mayHaveMore: Boolean) : PlanOutcome
 
     data class NotFound(val reason: NoJourneyReason, val nextDate: LocalDate?) : PlanOutcome
 }
@@ -82,18 +82,32 @@ class PlanViewModel(private val container: AppContainer, private val saved: Save
 
     fun swap() = change(FROM to saved[TO], TO to saved[FROM])
 
-    fun showEarlier() {
+    /** Plans again if a trip on screen has left since, as when the user comes back to the app later. */
+    fun dropDeparted() {
+        val current = mutableState.value ?: return
+        val found = current.outcome as? PlanOutcome.Found ?: return
+        val now = container.clock.instant()
+        if (found.journeys.any { it.departure < now }) refresh(current.schedule)
+    }
+
+    /** Adds the options before the ones shown, or after them when leaving after a time. */
+    fun showMore() {
         val current = mutableState.value ?: return
         val found = current.outcome as? PlanOutcome.Found ?: return
         val job = search
         search = viewModelScope.launch {
             job?.join()
-            val earlier = withContext(Dispatchers.Default) {
+            val more = withContext(Dispatchers.Default) {
                 val request = requestFor(current) ?: return@withContext emptyList()
-                TripPlanner(current.schedule.timetable()).earlier(request, found.journeys, container.clock.instant())
+                val planner = TripPlanner(current.schedule.timetable())
+                val now = container.clock.instant()
+                when (request.constraint) {
+                    TimeConstraint.ARRIVE_BY -> planner.earlier(request, found.journeys, now)
+                    TimeConstraint.DEPART_AFTER -> planner.later(request, found.journeys, now)
+                }
             }
             mutableState.update {
-                it?.copy(outcome = PlanOutcome.Found(found.journeys + earlier, mayHaveEarlier = earlier.isNotEmpty()))
+                it?.copy(outcome = PlanOutcome.Found(found.journeys + more, mayHaveMore = more.isNotEmpty()))
             }
         }
     }
@@ -145,9 +159,7 @@ class PlanViewModel(private val container: AppContainer, private val saved: Save
         val request = requestFor(state) ?: return PlanOutcome.Incomplete
         val planner = TripPlanner(state.schedule.timetable())
         return when (val result = planner.plan(request, container.clock.instant())) {
-            is PlanResult.Found -> PlanOutcome.Found(
-                result.journeys, mayHaveEarlier = state.constraint == TimeConstraint.ARRIVE_BY,
-            )
+            is PlanResult.Found -> PlanOutcome.Found(result.journeys, mayHaveMore = true)
             is PlanResult.NotFound -> PlanOutcome.NotFound(result.reason, result.nextDate)
         }
     }

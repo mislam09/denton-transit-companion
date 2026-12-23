@@ -88,6 +88,16 @@ class TripPlannerTest {
     }
 
     @Test
+    fun `later options continue from the latest departure shown`() {
+        val request = request("2027-01-13", "07:30", TimeConstraint.DEPART_AFTER)
+        val first = assertIs<PlanResult.Found>(planner.plan(request, Instant.EPOCH)).journeys
+        val second = planner.later(request, first, Instant.EPOCH)
+        val third = planner.later(request, second, Instant.EPOCH)
+        assertEquals(listOf("1", "2", "3"), (first + second + third).map { it.rides.single().trip.id })
+        assertEquals(emptyList(), planner.later(request, third, Instant.EPOCH))
+    }
+
+    @Test
     fun `leaving after a time finds the earliest arrival`() {
         assertEquals(
             listOf("2"), trips(planner.plan(request("2027-01-13", "08:01", TimeConstraint.DEPART_AFTER), Instant.EPOCH)),

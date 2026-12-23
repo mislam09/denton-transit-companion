@@ -77,6 +77,7 @@
     <string name="leave_after">Leave after</string>
     <string name="plan_incomplete">Choose where the trip starts and ends.</string>
     <string name="show_earlier">Show earlier trips</string>
+    <string name="show_later">Show later trips</string>
     <string name="plan_footnote">Times are from the published schedule, not live tracking. Walks are estimates from straight-line distance. Each change of bus allows at least 2 minutes plus the walk.</string>
     <string name="same_place">These are the same place</string>
     <string name="same_place_text">Choose a different start or end.</string>

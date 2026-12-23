@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.mislam09.dentontransit.R
 import io.github.mislam09.dentontransit.core.gtfs.Stop
 import io.github.mislam09.dentontransit.core.planner.NoJourneyReason
@@ -51,6 +52,10 @@ private enum class End { FROM, TO }
 
 @Composable
 fun PlanScreen(state: PlanState?, viewModel: PlanViewModel, navigator: Navigator) {
+    LifecycleResumeEffect(viewModel) {
+        viewModel.dropDeparted()
+        onPauseOrDispose {}
+    }
     var choosing by rememberSaveable { mutableStateOf<End?>(null) }
     if (state != null && choosing != null) {
         BackHandler { choosing = null }
@@ -90,9 +95,14 @@ fun PlanScreen(state: PlanState?, viewModel: PlanViewModel, navigator: Navigator
                         )
                     }
                     item {
-                        if (outcome.mayHaveEarlier) {
-                            OutlinedButton(viewModel::showEarlier, Modifier.fillMaxWidth()) {
-                                Text(stringResource(R.string.show_earlier))
+                        if (outcome.mayHaveMore) {
+                            OutlinedButton(viewModel::showMore, Modifier.fillMaxWidth()) {
+                                Text(
+                                    when (state.constraint) {
+                                        TimeConstraint.ARRIVE_BY -> stringResource(R.string.show_earlier)
+                                        TimeConstraint.DEPART_AFTER -> stringResource(R.string.show_later)
+                                    },
+                                )
                             }
                         }
                         FootNote(stringResource(R.string.plan_footnote))

@@ -57,17 +57,22 @@ class TripPlanner(private val timetable: Timetable) {
         return arriveBy(request, deadline, maxOf(deadline.minus(SEARCH_SPAN), now))
     }
 
+    /** The options just after [current], for a request to leave after a time. */
+    fun later(request: PlanRequest, current: List<Journey>, now: Instant): List<Journey> =
+        departAfter(request, maxOf(current.maxOf(Journey::departure).plusSeconds(1), now))
+
     private fun journeysOn(request: PlanRequest, date: LocalDate, now: Instant): List<Journey> {
         if (!timetable.calendar.covers(date)) return emptyList()
         val time = date.atTime(request.time).atZone(timetable.time.zone).toInstant()
         return when (request.constraint) {
             TimeConstraint.ARRIVE_BY -> arriveBy(request, time, maxOf(time.minus(SEARCH_SPAN), now))
-            TimeConstraint.DEPART_AFTER -> {
-                val from = maxOf(time, now)
-                val arrival = earliestArrival(request, from, from.plus(SEARCH_SPAN)) ?: return emptyList()
-                arriveBy(request, arrival, from)
-            }
+            TimeConstraint.DEPART_AFTER -> departAfter(request, maxOf(time, now))
         }
+    }
+
+    private fun departAfter(request: PlanRequest, from: Instant): List<Journey> {
+        val arrival = earliestArrival(request, from, from.plus(SEARCH_SPAN)) ?: return emptyList()
+        return arriveBy(request, arrival, from)
     }
 
     private fun arriveBy(request: PlanRequest, deadline: Instant, earliestDeparture: Instant): List<Journey> =
