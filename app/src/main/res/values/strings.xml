@@ -155,7 +155,7 @@
     <string name="info_downloaded">Downloaded</string>
     <string name="info_checked">Last checked for changes</string>
     <string name="info_contents">Contents</string>
-    <string name="info_contents_value">%1$d routes, %2$d stops, %3$d trips</string>
+    <string name="info_contents_value">Routes: %1$d, stops: %2$d, trips: %3$d</string>
     <string name="check_for_update">Check for update</string>
     <string name="checking">Checking for a new schedule\u2026</string>
     <string name="downloading">Downloading the schedule\u2026</string>
