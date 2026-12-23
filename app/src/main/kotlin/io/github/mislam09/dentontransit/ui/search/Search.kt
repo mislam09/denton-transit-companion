@@ -69,11 +69,14 @@ private class ScheduleSearch(private val schedule: Schedule) {
         },
     )
 
-    /** Everything, in reading order, when there is no query to narrow it down. */
+    private val campuses = schedule.campus?.let { setOf(it.mainCampusStopId, it.discoveryParkStopId) }.orEmpty()
+
+    /** Everything when there is no query to narrow it down: the campuses, other stations, then stops by name. */
     fun search(query: String): Results = if (query.isBlank()) {
         Results(
             schedule.routes.values.sortedBy(RouteEntity::code),
-            schedule.stops.values.filter { it.parentId == null }.sortedWith(compareBy({ !it.isStation }, Stop::name)),
+            schedule.stops.values.filter { it.parentId == null }
+                .sortedWith(compareBy({ it.id !in campuses }, { !it.isStation }, Stop::name)),
         )
     } else {
         Results(routes.search(query), stops.search(query))
