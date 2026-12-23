@@ -45,11 +45,6 @@ android {
         getByName("androidTest").assets.srcDir(rootProject.file("core/src/test/resources"))
     }
 
-    // Android 8 refuses to install over an existing copy without this.
-    installation {
-        installOptions += "-r"
-    }
-
     lint {
         warningsAsErrors = true
         // Dependency versions are chosen deliberately, not whenever a newer one appears.
@@ -61,15 +56,18 @@ android {
     }
 }
 
-// The Android plugin reports success when it could not install the app and therefore ran no test.
 tasks.matching { it.name == "connectedDebugAndroidTest" }.configureEach {
+    // On Android 8 the plugin cannot install the app over an existing copy. It removes the app after the tests anyway.
+    dependsOn("uninstallDebug")
+
+    // The plugin reports success when it could not install the app and therefore ran no test.
     val results = layout.buildDirectory.dir("outputs/androidTest-results/connected/debug").map { directory ->
         directory.asFileTree.matching { include("TEST-*.xml") }
     }
     doLast {
         val files = results.get().files
         check(files.isNotEmpty() && files.none { "<testsuites tests=\"0\"" in it.readText() }) {
-            "No device test ran. Uninstall the app from the device and try again."
+            "No device test ran. The output above says why."
         }
     }
 }
