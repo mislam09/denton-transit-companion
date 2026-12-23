@@ -84,7 +84,13 @@ fun PlanScreen(state: PlanState?, viewModel: PlanViewModel, navigator: Navigator
             item { EndsPanel(state, viewModel, onChoose = { choosing = it }) }
             item { WhenControls(state, viewModel) }
             when (val outcome = state.outcome) {
-                PlanOutcome.Incomplete -> item { FootNote(stringResource(R.string.plan_incomplete)) }
+                is PlanOutcome.Incomplete -> item {
+                    if (outcome.stopIsGone) {
+                        Notice(stringResource(R.string.plan_stop_gone), text = stringResource(R.string.plan_stop_gone_text))
+                    } else {
+                        FootNote(stringResource(R.string.plan_incomplete))
+                    }
+                }
                 PlanOutcome.Searching -> item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
                 is PlanOutcome.Answer -> when (val result = outcome.result) {
                     is PlanResult.NotFound -> item { NotFoundNotice(result, state, viewModel) }

@@ -43,8 +43,8 @@ data class PlanState(
 }
 
 sealed interface PlanOutcome {
-    /** At least one end of the trip has not been chosen. */
-    data object Incomplete : PlanOutcome
+    /** At least one end of the trip has not been chosen, or [stopIsGone] since a new schedule was installed. */
+    data class Incomplete(val stopIsGone: Boolean) : PlanOutcome
 
     data object Searching : PlanOutcome
 
@@ -126,13 +126,15 @@ class PlanViewModel(private val container: AppContainer, private val saved: Save
         val next = PlanState(
             schedule = schedule,
             today = today,
-            from = saved.get<String>(FROM)?.let(schedule.stops::get),
-            to = saved.get<String>(TO)?.let(schedule.stops::get),
+            from = schedule.stops[saved[FROM]],
+            to = schedule.stops[saved[TO]],
             date = saved.get<String>(DATE)?.let(LocalDate::parse)
                 ?: if (time >= now.toLocalTime()) today else today.plusDays(1),
             time = time,
             constraint = constraint,
-            outcome = PlanOutcome.Incomplete,
+            outcome = PlanOutcome.Incomplete(
+                stopIsGone = listOfNotNull(saved.get<String>(FROM), saved[TO]).any { it !in schedule.stops },
+            ),
         )
         if (next.from == null || next.to == null) {
             mutableState.value = next
@@ -147,7 +149,7 @@ class PlanViewModel(private val container: AppContainer, private val saved: Save
     }
 
     private suspend fun plan(state: PlanState): PlanOutcome {
-        val request = requestFor(state) ?: return PlanOutcome.Incomplete
+        val request = requestFor(state) ?: return state.outcome
         val planner = TripPlanner(state.schedule.timetable())
         return PlanOutcome.Answer(planner.plan(request, container.clock.instant()))
     }

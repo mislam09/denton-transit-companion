@@ -23,7 +23,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.mislam09.dentontransit.R
 import io.github.mislam09.dentontransit.core.planner.Place
-import io.github.mislam09.dentontransit.data.db.RecentTripEntity
 import io.github.mislam09.dentontransit.ui.Navigator
 import io.github.mislam09.dentontransit.ui.common.DepartureRow
 import io.github.mislam09.dentontransit.ui.common.FootNote
@@ -248,15 +247,23 @@ private fun RoutesPanel(routes: List<RouteShortcut>, viewModel: HomeViewModel, n
 }
 
 @Composable
-private fun TripsPanel(trips: List<RecentTripEntity>, viewModel: HomeViewModel, navigator: Navigator) {
+private fun TripsPanel(trips: List<TripShortcut>, viewModel: HomeViewModel, navigator: Navigator) {
     Panel {
-        trips.forEachIndexed { index, trip ->
+        trips.forEachIndexed { index, (trip, inSchedule) ->
             if (index > 0) ListDivider()
             val time = trip.arriveByMinute?.let { LocalTime.of(it / 60, it % 60) }
             ListRow(
                 title = stringResource(R.string.trip_from_to, trip.fromName, trip.toName),
-                detail = time?.let { stringResource(R.string.arrive_by_time, LocalFormats.current.time(it)) },
-                onClick = { navigator.openPlan(trip.fromStopId, trip.toStopId, date = null, arriveBy = time) },
+                detail = if (inSchedule) {
+                    time?.let { stringResource(R.string.arrive_by_time, LocalFormats.current.time(it)) }
+                } else {
+                    stringResource(R.string.trip_stop_not_in_schedule)
+                },
+                onClick = if (inSchedule) {
+                    { navigator.openPlan(trip.fromStopId, trip.toStopId, date = null, arriveBy = time) }
+                } else {
+                    null
+                },
                 trailing = {
                     IconAction(R.drawable.ic_close, R.string.remove_trip) { viewModel.removeTrip(trip) }
                 },

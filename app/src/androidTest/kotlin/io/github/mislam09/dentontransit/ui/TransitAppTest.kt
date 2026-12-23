@@ -6,6 +6,7 @@ import androidx.compose.ui.test.DarkMode
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.FontScale
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
@@ -27,8 +28,10 @@ import io.github.mislam09.dentontransit.SnapshotSource
 import io.github.mislam09.dentontransit.appContext
 import io.github.mislam09.dentontransit.clockAt
 import io.github.mislam09.dentontransit.data.FeedSource
+import io.github.mislam09.dentontransit.data.db.RecentTripEntity
 import io.github.mislam09.dentontransit.inMemoryDatabase
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Rule
 import java.io.IOException
@@ -131,6 +134,20 @@ class TransitAppTest {
         waitFor("Saved stops")
         compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("DDTC"))
         compose.onNodeWithText("DDTC").assertIsDisplayed()
+    }
+
+    @Test
+    fun aRecentTripWhoseStopIsGoneSaysSo() {
+        open(at = "2027-01-13T08:05")
+        waitFor("Saved stops")
+        val trip = RecentTripEntity("839387", "gone", "Discovery Park", "Old Stop", arriveByMinute = 570, lastUsedAt = 1)
+        runBlocking { container!!.saved.recordTrip(trip) }
+        waitFor("Recent trips")
+        compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Discovery Park to Old Stop"))
+        compose.onNodeWithText("A stop of this trip is not in the current schedule.").assertIsDisplayed()
+        compose.onNodeWithText("Discovery Park to Old Stop").assertHasNoClickAction()
+        compose.onNodeWithContentDescription("Remove trip from this list").performClick()
+        compose.waitUntilDoesNotExist(hasText("Recent trips"), TIMEOUT_MS)
     }
 
     @Test

@@ -38,7 +38,7 @@ data class HomeState(
     val campus: CampusCard?,
     val savedStops: List<SavedStop>,
     val routes: List<RouteShortcut>,
-    val trips: List<RecentTripEntity>,
+    val trips: List<TripShortcut>,
 )
 
 /** Something about the stored schedule that the user should know before relying on it. */
@@ -75,6 +75,8 @@ data class SavedStop(
 
 data class RouteShortcut(val use: RouteUseEntity, val route: RouteEntity?)
 
+data class TripShortcut(val trip: RecentTripEntity, val inSchedule: Boolean)
+
 class HomeViewModel(private val container: AppContainer) : ViewModel() {
     private val repository = container.repository
     private val towardsDiscoveryPark = MutableStateFlow(true)
@@ -89,10 +91,14 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         info?.let { noticeFor(schedule, Instant.ofEpochMilli(it.checkedAt), now) }
     }
 
-    private val trips = container.saved.observeTrips(RECENT_TRIPS)
+    private val recentTrips = container.saved.observeTrips(RECENT_TRIPS)
+
+    private val trips = combine(schedule, recentTrips) { schedule, trips ->
+        trips.map { TripShortcut(it, it.fromStopId in schedule.stops && it.toStopId in schedule.stops) }
+    }
 
     // A plan can change the class time stored for the campus trip, so the card is rebuilt when the trips change.
-    private val campus = combine(schedule, towardsDiscoveryPark, chosenClassTime, now, trips) {
+    private val campus = combine(schedule, towardsDiscoveryPark, chosenClassTime, now, recentTrips) {
             schedule, towardsDiscoveryPark, chosenTime, now, _ ->
         campusCard(schedule, towardsDiscoveryPark, chosenTime, now)
     }

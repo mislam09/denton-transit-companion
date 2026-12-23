@@ -53,6 +53,7 @@
     <string name="no_more_departures_today">No departures left today. Next: %1$s</string>
     <string name="stop_not_in_schedule">This stop is not in the current schedule.</string>
     <string name="route_not_in_schedule">This route is not in the current schedule.</string>
+    <string name="trip_stop_not_in_schedule">A stop of this trip is not in the current schedule.</string>
     <string name="remove_saved_stop">Remove saved stop</string>
     <string name="remove_route">Remove route from this list</string>
     <string name="remove_trip">Remove trip from this list</string>
@@ -76,6 +77,8 @@
     <string name="arrive_by">Arrive by</string>
     <string name="leave_after">Leave after</string>
     <string name="plan_incomplete">Choose where the trip starts and ends.</string>
+    <string name="plan_stop_gone">A stop you chose is gone</string>
+    <string name="plan_stop_gone_text">It is not in the current schedule. Choose another one.</string>
     <string name="show_earlier">Show earlier trips</string>
     <string name="show_later">Show later trips</string>
     <string name="plan_footnote">Times are from the published schedule, not live tracking. Walks are estimates from straight-line distance. Each change allows at least 2 minutes plus the walk.</string>

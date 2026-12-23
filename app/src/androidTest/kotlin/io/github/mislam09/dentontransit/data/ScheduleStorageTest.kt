@@ -17,6 +17,7 @@ import io.github.mislam09.dentontransit.core.planner.ArriveByPlanner
 import io.github.mislam09.dentontransit.core.planner.Journey
 import io.github.mislam09.dentontransit.core.planner.Timetable
 import io.github.mislam09.dentontransit.CENTRAL
+import io.github.mislam09.dentontransit.data.db.RecentTripEntity
 import io.github.mislam09.dentontransit.data.db.SavedStopEntity
 import io.github.mislam09.dentontransit.inMemoryDatabase
 import io.github.mislam09.dentontransit.ready
@@ -144,12 +145,14 @@ class ScheduleStorageTest {
     }
 
     @Test
-    fun savedStopsAndRoutesFollowANewIdWithTheSameName() = runBlocking {
+    fun whatWasSavedFollowsANewIdWithTheSameName() = runBlocking {
         val saved = database.savedDao()
         import(smallFeed())
         saved.saveStop(SavedStopEntity("a", "Stop a", savedAt = 1))
         saved.saveStop(SavedStopEntity("b", "Stop b", savedAt = 2))
         saved.countRouteOpen("r", "R", at = 1)
+        saved.recordTrip(RecentTripEntity("a", "d", "Stop a", "Stop d", arriveByMinute = 570, lastUsedAt = 2))
+        saved.recordTrip(RecentTripEntity("b", "a", "Stop b", "Stop a", arriveByMinute = null, lastUsedAt = 1))
         fun renumber(id: String) = "new-$id"
         val feed = smallFeed()
         import(
@@ -168,6 +171,9 @@ class ScheduleStorageTest {
         )
         assertEquals(listOf("new-a", "b"), saved.observeStops().first().map { it.stopId })
         assertEquals(listOf("new-r"), saved.observeRoutes().first().map { it.routeId })
+        assertEquals(570, saved.recentTrip("new-a", "new-d")?.arriveByMinute)
+        assertEquals(listOf("new-d", "new-a"), saved.observeTrips(5).first().map { it.toStopId })
+        assertEquals("b", saved.observeTrips(5).first().last().fromStopId)
     }
 
     @Test

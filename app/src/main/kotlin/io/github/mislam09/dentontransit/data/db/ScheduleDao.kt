@@ -125,6 +125,8 @@ abstract class ScheduleDao {
         insertInfo(rows.info)
         relinkSavedStops()
         relinkRouteUses()
+        relinkTripStarts()
+        relinkTripEnds()
     }
 
     /** A new feed can give a stop another id. Follow it when exactly one stop still has the saved name. */
@@ -145,6 +147,24 @@ abstract class ScheduleDao {
         """,
     )
     protected abstract suspend fun relinkRouteUses()
+
+    @Query(
+        """
+        UPDATE OR IGNORE recent_trips SET fromStopId = (SELECT id FROM stops WHERE stops.name = recent_trips.fromName)
+        WHERE fromStopId NOT IN (SELECT id FROM stops)
+            AND (SELECT COUNT(*) FROM stops WHERE stops.name = recent_trips.fromName) = 1
+        """,
+    )
+    protected abstract suspend fun relinkTripStarts()
+
+    @Query(
+        """
+        UPDATE OR IGNORE recent_trips SET toStopId = (SELECT id FROM stops WHERE stops.name = recent_trips.toName)
+        WHERE toStopId NOT IN (SELECT id FROM stops)
+            AND (SELECT COUNT(*) FROM stops WHERE stops.name = recent_trips.toName) = 1
+        """,
+    )
+    protected abstract suspend fun relinkTripEnds()
 
     @Insert protected abstract suspend fun insertInfo(info: ScheduleInfoEntity)
     @Insert protected abstract suspend fun insertStops(stops: List<StopEntity>)
