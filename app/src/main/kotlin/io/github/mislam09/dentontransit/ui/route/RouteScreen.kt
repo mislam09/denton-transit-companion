@@ -27,7 +27,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.mislam09.dentontransit.R
 import io.github.mislam09.dentontransit.data.RouteDirection
 import io.github.mislam09.dentontransit.ui.Navigator
@@ -142,8 +141,9 @@ private fun Starts(direction: RouteDirection, state: RouteState.Ready, navigator
     val formats = LocalFormats.current
     Column(Modifier.padding(horizontal = 16.dp)) {
         SectionHeader(stringResource(R.string.scheduled_from, direction.stops.first().name))
-        // The width follows the text size, so that the times line up in columns at any size.
-        val width = with(LocalDensity.current) { 76.sp.toDp() }
+        val style = TimeStyle.copy(fontSize = MaterialTheme.typography.bodyLarge.fontSize)
+        // Room for "12:59 PM". It is a multiple of the font size because Android scales large sp values by less.
+        val width = with(LocalDensity.current) { style.fontSize.toDp() } * 4.75f
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             for (start in direction.starts) {
                 val passed = start.time < state.now
@@ -155,7 +155,7 @@ private fun Starts(direction: RouteDirection, state: RouteState.Ready, navigator
                         }
                         .sizeIn(minWidth = width, minHeight = MinimumTapHeight)
                         .wrapContentHeight(),
-                    style = TimeStyle.copy(fontSize = MaterialTheme.typography.bodyLarge.fontSize),
+                    style = style,
                     fontWeight = if (passed) FontWeight.Normal else FontWeight.SemiBold,
                     color = if (passed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                 )
