@@ -48,8 +48,7 @@ internal fun GtfsFeed.toRows(validators: FeedValidators, importedAt: Instant): S
         routes = routes.map { route ->
             val name = names.nameOf(route)
             RouteEntity(
-                route.id, name.code, name.lineName, name.termini.getOrNull(0), name.termini.getOrNull(1), route.isRail,
-                route.color,
+                route.id, name.code, name.lineName, name.termini.getOrNull(0), name.termini.getOrNull(1), route.color,
             )
         },
         trips = trips.mapIndexed { number, trip ->

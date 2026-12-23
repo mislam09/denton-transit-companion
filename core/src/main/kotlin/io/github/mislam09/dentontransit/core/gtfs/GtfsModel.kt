@@ -42,7 +42,6 @@ data class Route(
     val id: String,
     val shortName: String?,
     val longName: String?,
-    val isRail: Boolean,
     val color: Int?,
 )
 

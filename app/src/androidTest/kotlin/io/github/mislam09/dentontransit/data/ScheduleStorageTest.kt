@@ -200,7 +200,7 @@ class ScheduleStorageTest {
         return GtfsFeed(
             info = FeedInfo("Test", null, null, CENTRAL, null, LocalDate.of(2027, 2, 1), LocalDate.of(2027, 2, 28)),
             stops = listOf("a", "b", "c", "d").map(::stop),
-            routes = listOf(Route("r", "R", null, isRail = false, color = null)),
+            routes = listOf(Route("r", "R", null, color = null)),
             services = listOf(
                 Service("friday", emptySet(), null, null, setOf(friday), emptySet()),
                 Service(

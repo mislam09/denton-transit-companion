@@ -51,7 +51,6 @@ data class RouteEntity(
     val lineName: String?,
     val firstTerminus: String?,
     val secondTerminus: String?,
-    val isRail: Boolean,
     val color: Int?,
 )
 

@@ -138,7 +138,7 @@ object GtfsReader {
 
         private fun readRoutes(): Map<String, Route> {
             val routes = LinkedHashMap<String, Route>()
-            table("routes", required = listOf("route_id", "route_type")) { row ->
+            table("routes", required = listOf("route_id")) { row ->
                 val id = row["route_id"]
                 val shortName = row["route_short_name"]
                 val longName = row["route_long_name"]
@@ -147,7 +147,6 @@ object GtfsReader {
                     id = id,
                     shortName = shortName,
                     longName = longName,
-                    isRail = row["route_type"]?.toIntOrNull().let { it in RAIL_TYPES || it in EXTENDED_RAIL_TYPES },
                     color = row["route_color"]?.toRgb(),
                 )
             }
@@ -350,8 +349,6 @@ object GtfsReader {
         }
     }
 
-    private val RAIL_TYPES = setOf(0, 1, 2, 5, 7, 12)
-    private val EXTENDED_RAIL_TYPES = (100..117) + (400..405) + (900..906)
 
     private fun boardingRule(value: String?) = when (value) {
         "1" -> BoardingRule.NONE

@@ -1,12 +1,16 @@
 package io.github.mislam09.dentontransit.data.db
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Database
+import androidx.room.DeleteColumn
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.AutoMigrationSpec
 
 @Database(
-    version = 1,
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2, spec = TransitDatabase.WithoutRailFlag::class)],
     entities = [
         ScheduleInfoEntity::class,
         StopEntity::class,
@@ -25,6 +29,9 @@ abstract class TransitDatabase : RoomDatabase() {
     abstract fun scheduleDao(): ScheduleDao
 
     abstract fun savedDao(): SavedDao
+
+    @DeleteColumn(tableName = "routes", columnName = "isRail")
+    class WithoutRailFlag : AutoMigrationSpec
 
     companion object {
         fun open(context: Context): TransitDatabase =

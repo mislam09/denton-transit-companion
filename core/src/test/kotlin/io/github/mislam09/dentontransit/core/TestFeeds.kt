@@ -87,7 +87,7 @@ fun feedOf(
         services.minOf { it.firstDate!! }, services.maxOf { it.lastDate!! },
     ),
     stops = stops,
-    routes = trips.map(Trip::routeId).distinct().map { Route(it, it, null, isRail = false, color = null) },
+    routes = trips.map(Trip::routeId).distinct().map { Route(it, it, null, color = null) },
     services = services,
     trips = trips,
     transfers = transfers,
