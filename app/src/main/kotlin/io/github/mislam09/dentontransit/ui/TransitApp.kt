@@ -191,7 +191,7 @@ private fun NavGraphBuilder.screens(container: AppContainer, schedule: Schedule,
         val date = LocalDate.parse(entry.text("date"))
         val model = viewModel { TripViewModel(container, id, date) }
         val state by model.state.collectAsStateWithLifecycle()
-        TripScreen(state, date, entry.arguments?.getString("board"), navigator)
+        TripScreen(state, entry.arguments?.getString("board"), navigator)
     }
     composable(SCHEDULE) {
         val info by container.repository.info.collectAsStateWithLifecycle(null)

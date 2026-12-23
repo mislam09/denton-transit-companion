@@ -31,6 +31,8 @@ class Formats(private val zone: ZoneId, val is24Hour: Boolean, locale: Locale) {
 
     fun date(date: LocalDate): String = dateFormat.format(date)
 
+    fun date(instant: Instant): String = date(instant.atZone(zone).toLocalDate())
+
     fun fullDate(date: LocalDate): String = fullDateFormat.format(date)
 
     fun dateAndTime(instant: Instant): String = "${fullDate(instant.atZone(zone).toLocalDate())}, ${time(instant)}"

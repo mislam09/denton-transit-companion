@@ -56,7 +56,7 @@ class TripViewModel(container: AppContainer, tripId: String, serviceDate: LocalD
 }
 
 @Composable
-fun TripScreen(state: TripState?, serviceDate: LocalDate, boardStopId: String?, navigator: Navigator) {
+fun TripScreen(state: TripState?, boardStopId: String?, navigator: Navigator) {
     val details = state?.details
     Screen(
         title = {
@@ -80,7 +80,7 @@ fun TripScreen(state: TripState?, serviceDate: LocalDate, boardStopId: String?, 
                 text = stringResource(R.string.trip_not_in_schedule_text),
                 warning = true,
             )
-            else -> Calls(details, serviceDate, boardStopId, navigator, padding)
+            else -> Calls(details, boardStopId, navigator, padding)
         }
     }
 }
@@ -88,7 +88,6 @@ fun TripScreen(state: TripState?, serviceDate: LocalDate, boardStopId: String?, 
 @Composable
 private fun Calls(
     details: TripDetails,
-    serviceDate: LocalDate,
     boardStopId: String?,
     navigator: Navigator,
     padding: PaddingValues,
@@ -101,7 +100,7 @@ private fun Calls(
     LazyColumn(Modifier.padding(padding), list, contentPadding = PaddingValues(bottom = 16.dp)) {
         item {
             val sign = details.headsign?.let { stringResource(R.string.sign, it) }
-            val date = stringResource(R.string.scheduled_on, LocalFormats.current.date(serviceDate))
+            val date = stringResource(R.string.scheduled_on, LocalFormats.current.date(details.calls.first().departure))
             Text(
                 listOfNotNull(date, sign).joinToString(" \u00b7 "),
                 Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
