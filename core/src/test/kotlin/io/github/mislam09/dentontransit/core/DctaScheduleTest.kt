@@ -8,6 +8,7 @@ import io.github.mislam09.dentontransit.core.planner.Journey
 import io.github.mislam09.dentontransit.core.planner.JourneyOracle
 import io.github.mislam09.dentontransit.core.planner.PlanRequest
 import io.github.mislam09.dentontransit.core.planner.PlanResult
+import io.github.mislam09.dentontransit.core.planner.TimeConstraint
 import io.github.mislam09.dentontransit.core.planner.NoJourneyReason
 import io.github.mislam09.dentontransit.core.planner.Timetable
 import io.github.mislam09.dentontransit.core.planner.TripPlanner
@@ -119,6 +120,18 @@ class DctaScheduleTest {
         val expected = direct("2027-01-13").last { it.arrival <= central("2027-01-13T09:30") }
         assertTrue(latest.departure >= expected.departure)
         assertEquals(expected.departure, journeys.first { it.transfers == 0 && it.walkSeconds == 0 }.departure)
+    }
+
+    @Test
+    fun `leaving now offers the direct shuttle beside a faster trip with a change`() {
+        val request = PlanRequest(
+            main, discoveryPark, LocalDate.of(2026, 12, 23), LocalTime.of(12, 57), TimeConstraint.DEPART_AFTER,
+        )
+        val journeys = assertIs<PlanResult.Found>(TripPlanner(timetable).plan(request, Instant.EPOCH)).journeys
+        assertEquals(
+            listOf(listOf("R7", "R6") to central("2026-12-23T13:38"), listOf("DP141") to central("2026-12-23T13:39")),
+            journeys.map { journey -> journey.rides.map { code(it.trip.routeId) } to journey.arrival },
+        )
     }
 
     @Test

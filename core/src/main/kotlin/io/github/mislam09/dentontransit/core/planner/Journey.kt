@@ -41,3 +41,21 @@ data class Journey(val legs: List<Leg>) {
     val walkSeconds: Int
         get() = legs.filterIsInstance<WalkLeg>().sumOf { Duration.between(it.departure, it.arrival).seconds.toInt() }
 }
+
+private const val WORTHWHILE_WALK_SAVING_SECONDS = 180
+
+/** Whether this saves a ride or at least three minutes of walking. A smaller difference is not worth a mention. */
+internal fun Journey.isEasierThan(other: Journey): Boolean =
+    rides.size < other.rides.size || other.walkSeconds - walkSeconds >= WORTHWHILE_WALK_SAVING_SECONDS
+
+/**
+ * The exact Pareto set holds options that save a few steps by leaving much earlier. This keeps an option only if it is
+ * easier than every later departure already kept.
+ */
+internal fun dropMinorAlternatives(journeys: List<Journey>): List<Journey> {
+    val kept = ArrayList<Journey>()
+    for (journey in journeys.sortedWith(compareByDescending(Journey::departure).thenBy { it.rides.size })) {
+        if (kept.all(journey::isEasierThan)) kept += journey
+    }
+    return kept
+}

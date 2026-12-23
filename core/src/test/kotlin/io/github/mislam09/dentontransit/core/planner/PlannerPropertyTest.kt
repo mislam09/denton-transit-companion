@@ -55,6 +55,43 @@ class PlannerPropertyTest {
         assertTrue(withTransfer > 200, "only $withTransfer searches needed a transfer")
     }
 
+    @Test
+    fun `leaving after a time offers the earliest arrival and every easier journey soon after it`() {
+        var withEasier = 0
+        repeat(2000) { seed ->
+            val random = Random(seed)
+            val feed = randomFeed(random)
+            val walking = WalkingModel(maximumWalkSeconds = 420)
+            val timetable = Timetable(feed, walking)
+            val oracle = JourneyOracle(feed, walking, maximumRides = 3)
+            val (origin, destination) = feed.stops.map { timetable.place(it.id)!! }.shuffled(random).take(2)
+            if (origin overlaps destination || origin.stopIds.isEmpty() || destination.stopIds.isEmpty()) return@repeat
+            val from = MIDNIGHT.plusSeconds(random.nextLong(-3600, 3600))
+            val until = from.plusSeconds(5400)
+            fun easier(deadline: Instant, shown: List<Journey>) =
+                oracle.bestScores(origin.stopIds, destination.stopIds, deadline, from).filter { score ->
+                    shown.all { score.rides < it.rides.size || score.walkSeconds <= it.walkSeconds - 180 }
+                }
+
+            val journeys = LeaveAfterPlanner(ArriveByPlanner(timetable, maximumRides = 3))
+                .plan(origin, destination, from, until)
+
+            val case = "seed $seed, ${origin.id} to ${destination.id} from $from"
+            assertEquals(journeys.sortedBy(Journey::arrival), journeys, case)
+            for ((arrival, _) in journeys.groupBy(Journey::arrival)) {
+                val before = journeys.filter { it.arrival < arrival }
+                assertEquals(emptyList(), easier(arrival.minusSeconds(1), before), "$case: missed before $arrival")
+                assertTrue(easier(arrival, before).isNotEmpty(), "$case: nothing arrives at $arrival")
+            }
+            val limit = journeys.firstOrNull()?.let { minOf(until, it.arrival.plusSeconds(900)) } ?: until
+            assertEquals(emptyList(), easier(limit, journeys), "$case: missed by $limit")
+            assertTrue(journeys.all { it.arrival <= limit }, "$case: arrives after $limit")
+            journeys.forEach { assertPossible(it, origin, destination, until, from, timetable) }
+            if (journeys.map(Journey::arrival).distinct().size > 1) withEasier++
+        }
+        assertTrue(withEasier > 60, "only $withEasier searches had an easier journey")
+    }
+
     private fun randomFeed(random: Random): GtfsFeed {
         val stops = buildList {
             add(stop("station", isStation = true))

@@ -129,7 +129,7 @@ class TripPlannerTest {
         val slowerDirect = journey("08:20", rides = 1, walkMinutes = 7)
         assertEquals(
             listOf(best, lessWalking, direct),
-            TripPlanner.dropMinorAlternatives(listOf(direct, fewSteps, best, slowerDirect, lessWalking)),
+            dropMinorAlternatives(listOf(direct, fewSteps, best, slowerDirect, lessWalking)),
         )
     }
 }

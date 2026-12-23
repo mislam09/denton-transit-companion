@@ -38,6 +38,7 @@ sealed interface NoJourneyReason {
 /** Answers planning requests and, when nothing fits, says why and which date to try next. */
 class TripPlanner(private val timetable: Timetable) {
     private val planner = ArriveByPlanner(timetable)
+    private val leaveAfter = LeaveAfterPlanner(planner)
 
     /** [now] keeps journeys that have already left out of the result. */
     fun plan(request: PlanRequest, now: Instant): PlanResult {
@@ -70,31 +71,11 @@ class TripPlanner(private val timetable: Timetable) {
         }
     }
 
-    private fun departAfter(request: PlanRequest, from: Instant): List<Journey> {
-        val arrival = earliestArrival(request, from, from.plus(SEARCH_SPAN)) ?: return emptyList()
-        return arriveBy(request, arrival, from)
-    }
+    private fun departAfter(request: PlanRequest, from: Instant): List<Journey> =
+        leaveAfter.plan(request.origin, request.destination, from, from.plus(SEARCH_SPAN))
 
     private fun arriveBy(request: PlanRequest, deadline: Instant, earliestDeparture: Instant): List<Journey> =
         dropMinorAlternatives(planner.plan(request.origin, request.destination, deadline, earliestDeparture))
-
-    /**
-     * Whether a journey exists by some deadline can only change from no to yes as the deadline moves later, so
-     * bisecting on the deadline gives the earliest arrival without a second, forward search.
-     */
-    private fun earliestArrival(request: PlanRequest, from: Instant, until: Instant): Instant? {
-        fun arrivalBy(deadline: Instant): Instant? =
-            planner.plan(request.origin, request.destination, deadline, from).minOfOrNull(Journey::arrival)
-
-        var best = arrivalBy(until) ?: return null
-        var impossible = from
-        while (Duration.between(impossible, best).seconds > 1) {
-            val middle = impossible.plusSeconds(Duration.between(impossible, best).seconds / 2)
-            val arrival = arrivalBy(middle)
-            if (arrival != null) best = arrival else impossible = middle
-        }
-        return best
-    }
 
     private fun reasonFor(request: PlanRequest, now: Instant): NoJourneyReason {
         val calendar = timetable.calendar
@@ -107,7 +88,7 @@ class TripPlanner(private val timetable: Timetable) {
         val from = maxOf(deadline.minus(SEARCH_SPAN), now)
         val endOfDay = timetable.time.startOfCalendarDay(request.date.plusDays(1))
         if (from >= endOfDay) return NoJourneyReason.NoConnection
-        return earliestArrival(request, from, endOfDay)
+        return leaveAfter.earliestArrival(request.origin, request.destination, from, endOfDay)
             ?.let { NoJourneyReason.DeadlineTooEarly(it) }
             ?: NoJourneyReason.NoConnection
     }
@@ -115,23 +96,5 @@ class TripPlanner(private val timetable: Timetable) {
     companion object {
         /** A journey that starts longer before the deadline than this is no help for getting to class. */
         val SEARCH_SPAN: Duration = Duration.ofHours(4)
-
-        private val WORTHWHILE_WALK_SAVING = Duration.ofMinutes(3)
-
-        /**
-         * The exact Pareto set holds options that save a few steps by leaving much earlier. Keep an option only if,
-         * against every later departure already kept, it saves a transfer or at least three minutes of walking.
-         */
-        internal fun dropMinorAlternatives(journeys: List<Journey>): List<Journey> {
-            val kept = ArrayList<Journey>()
-            for (journey in journeys.sortedWith(compareByDescending(Journey::departure).thenBy { it.rides.size })) {
-                val worthwhile = kept.all { later ->
-                    journey.rides.size < later.rides.size ||
-                        later.walkSeconds - journey.walkSeconds >= WORTHWHILE_WALK_SAVING.seconds
-                }
-                if (worthwhile) kept += journey
-            }
-            return kept
-        }
     }
 }
