@@ -34,7 +34,7 @@
     <string name="main_campus">Main Campus (%1$s)</string>
     <string name="swap_direction">Swap direction</string>
     <string name="campus_next_departures">Next scheduled direct trips today</string>
-    <string name="campus_next_service">No more direct trips today. Next: %1$s</string>
+    <string name="campus_next_service">No direct trips left today. Next: %1$s</string>
     <string name="campus_no_more_service">No direct trips are left in this schedule.</string>
     <string name="campus_ride_detail">%1$s, arrives %2$s</string>
     <string name="campus_missing">Campus trips are not available</string>
@@ -50,7 +50,7 @@
     <string name="pinned">Starred</string>
     <string name="arrive_by_time">Arrive by %1$s</string>
     <string name="no_more_departures">No departures are left in this schedule.</string>
-    <string name="no_more_departures_today">No more departures today. Next: %1$s</string>
+    <string name="no_more_departures_today">No departures left today. Next: %1$s</string>
     <string name="stop_not_in_schedule">This stop is not in the current schedule.</string>
     <string name="route_not_in_schedule">This route is not in the current schedule.</string>
     <string name="remove_saved_stop">Remove saved stop</string>
@@ -130,7 +130,7 @@
     <string name="wheelchair_yes">Wheelchair accessible</string>
     <string name="wheelchair_no">Not wheelchair accessible</string>
     <string name="no_departures_on_route">No departures on this route.</string>
-    <string name="no_more_departures_title">No more departures today</string>
+    <string name="no_more_departures_title">No departures left today</string>
     <string name="no_departures_on">No departures on %1$s</string>
 
     <!-- Route -->

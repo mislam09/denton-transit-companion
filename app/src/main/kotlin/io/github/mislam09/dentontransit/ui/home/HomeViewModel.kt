@@ -47,6 +47,8 @@ sealed interface ScheduleNotice {
 
     data class NotStarted(val startsOn: LocalDate) : ScheduleNotice
 
+    data class NoServiceToday(val on: LocalDate) : ScheduleNotice
+
     data class EndsSoon(val on: LocalDate) : ScheduleNotice
 
     data class NotChecked(val since: Instant) : ScheduleNotice
@@ -131,6 +133,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         return when {
             today > calendar.lastDate -> ScheduleNotice.Ended(calendar.lastDate)
             today < calendar.firstDate -> ScheduleNotice.NotStarted(calendar.firstDate)
+            calendar.activeOn(today).isEmpty() -> ScheduleNotice.NoServiceToday(today)
             today.plusDays(ENDS_SOON_DAYS) >= calendar.lastDate -> ScheduleNotice.EndsSoon(calendar.lastDate)
             Duration.between(checkedAt, now) > CHECK_OVERDUE -> ScheduleNotice.NotChecked(checkedAt)
             else -> null

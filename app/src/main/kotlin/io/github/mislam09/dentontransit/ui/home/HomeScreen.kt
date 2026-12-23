@@ -92,18 +92,21 @@ private fun ScheduleNoticeCard(notice: ScheduleNotice, onOpen: () -> Unit) {
         is ScheduleNotice.NotStarted ->
             stringResource(R.string.notice_not_started, formats.fullDate(notice.startsOn)) to
                 R.string.notice_not_started_text
+        is ScheduleNotice.NoServiceToday ->
+            stringResource(R.string.no_service_that_day, formats.date(notice.on)) to R.string.no_service_that_day_text
         is ScheduleNotice.EndsSoon ->
             stringResource(R.string.notice_ends_soon, formats.fullDate(notice.on)) to R.string.notice_ends_soon_text
         is ScheduleNotice.NotChecked ->
             stringResource(R.string.notice_not_checked, formats.dateAndTime(notice.since)) to
                 R.string.notice_not_checked_text
     }
+    val aNewScheduleMayHelp = notice !is ScheduleNotice.NoServiceToday
     Notice(
         title,
         Modifier.padding(bottom = 12.dp),
         text = stringResource(text),
-        warning = true,
-        action = stringResource(R.string.check_for_update),
+        warning = aNewScheduleMayHelp,
+        action = if (aNewScheduleMayHelp) stringResource(R.string.check_for_update) else null,
         onAction = onOpen,
     )
 }

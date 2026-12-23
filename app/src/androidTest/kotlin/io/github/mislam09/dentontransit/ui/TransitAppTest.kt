@@ -83,7 +83,8 @@ class TransitAppTest {
     @Test
     fun aHolidaySaysSoAndOffersTheNextDateWithService() {
         open(at = "2026-12-25T08:00")
-        waitFor("No more direct trips today. Next: Sat, Dec 26")
+        waitFor("No service on Fri, Dec 25")
+        waitFor("No direct trips left today. Next: Sat, Dec 26")
         tap("Plan for Sat, Dec 26")
         waitFor("9:07 AM \u2192 9:29 AM")
         compose.onNodeWithContentDescription("Back").performClick()
