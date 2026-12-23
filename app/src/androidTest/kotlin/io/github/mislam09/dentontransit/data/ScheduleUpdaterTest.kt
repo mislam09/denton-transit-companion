@@ -131,6 +131,16 @@ class ScheduleUpdaterTest {
     }
 
     @Test
+    fun aScheduleThatHasNotStartedItselfIsNotKeptInPlaceOfAnother() = runBlocking {
+        val late = snapshotFeed.info.copy(firstDate = LocalDate.of(2027, 1, 11))
+        dao.replaceSchedule(snapshotFeed.copy(info = late).toRows(autumnValidators, central("2026-12-01T12:00")))
+        clock.now = central("2026-12-13T12:00")
+        assertEquals(UpdateState.Done(changed = true), update())
+        assertEquals(LocalDate.of(2026, 12, 14).toEpochDay(), dao.info()?.firstDate)
+        assertNull(dao.next())
+    }
+
+    @Test
     fun theNextScheduleIsDownloadedOnce() = runBlocking {
         downloadTheNextScheduleEarly()
         source = FeedSource { _, _ -> FetchResult.NotModified }

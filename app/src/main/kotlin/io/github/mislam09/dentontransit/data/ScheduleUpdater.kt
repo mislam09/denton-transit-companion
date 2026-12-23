@@ -90,7 +90,7 @@ class ScheduleUpdater(
 
     private fun ScheduleInfoEntity.isInForceUntil(startOfNext: Long): Boolean {
         val today = clock.instant().atZone(ZoneId.of(zoneId)).toLocalDate().toEpochDay()
-        return today < startOfNext && today <= lastDate
+        return today in firstDate..lastDate && today < startOfNext
     }
 
     /** Puts the schedule that was downloaded in advance to use once it has started. */
