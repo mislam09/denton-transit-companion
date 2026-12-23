@@ -148,11 +148,11 @@ fun Notice(
     }
 }
 
-/** A tappable list line with a title, a second line and something at the start. */
+/** A list line with a title and a second line. It is tappable when [onClick] is given. */
 @Composable
 fun ListRow(
     title: String,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     detail: String? = null,
     leading: @Composable (() -> Unit)? = null,
@@ -161,7 +161,7 @@ fun ListRow(
     Row(
         modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -89,7 +89,11 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
 
     private val trips = container.saved.observeTrips(RECENT_TRIPS)
 
-    private val campus = combine(schedule, towardsDiscoveryPark, chosenClassTime, trips, now, ::campusCard)
+    // A plan can change the class time stored for the campus trip, so the card is rebuilt when the trips change.
+    private val campus = combine(schedule, towardsDiscoveryPark, chosenClassTime, now, trips) {
+            schedule, towardsDiscoveryPark, chosenTime, now, _ ->
+        campusCard(schedule, towardsDiscoveryPark, chosenTime, now)
+    }
 
     private val savedStops = combine(schedule, container.saved.observeStops(), now) { schedule, stops, now ->
         stops.map { savedStop(schedule, it, now) }
@@ -137,7 +141,6 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         schedule: Schedule,
         towardsDiscoveryPark: Boolean,
         chosenTime: LocalTime?,
-        trips: List<RecentTripEntity>,
         now: Instant,
     ): CampusCard? {
         val campus = schedule.campus ?: return null
@@ -160,8 +163,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
             else -> ridesOn(date)
         }
         val classTime = chosenTime
-            ?: trips.firstOrNull { it.fromStopId == from.id && it.toStopId == to.id }?.arriveByMinute
-                ?.let { LocalTime.of(it / 60, it % 60) }
+            ?: container.saved.recentTrip(from.id, to.id)?.arriveByMinute?.let { LocalTime.of(it / 60, it % 60) }
             ?: DEFAULT_CLASS_TIME
         val classStillAhead = today.atTime(classTime).atZone(time.zone).toInstant() > now
         return CampusCard(

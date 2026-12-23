@@ -186,7 +186,7 @@ private fun SavedStopPanel(stop: SavedStop, viewModel: HomeViewModel, navigator:
             ListRow(
                 title = stop.saved.name,
                 detail = stringResource(R.string.stop_not_in_schedule),
-                onClick = {},
+                onClick = null,
                 trailing = {
                     IconAction(R.drawable.ic_close, R.string.remove_saved_stop) { viewModel.removeStop(stop.saved.stopId) }
                 },
@@ -225,7 +225,7 @@ private fun RoutesPanel(routes: List<RouteShortcut>, viewModel: HomeViewModel, n
                 ListRow(
                     title = shortcut.use.name,
                     detail = stringResource(R.string.route_not_in_schedule),
-                    onClick = {},
+                    onClick = null,
                     trailing = {
                         IconAction(R.drawable.ic_close, R.string.remove_route) {
                             viewModel.removeRoute(shortcut.use.routeId)
