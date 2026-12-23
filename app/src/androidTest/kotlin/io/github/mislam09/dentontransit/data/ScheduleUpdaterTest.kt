@@ -1,14 +1,18 @@
 package io.github.mislam09.dentontransit.data
 
+import io.github.mislam09.dentontransit.AppContainer
 import io.github.mislam09.dentontransit.MovableClock
 import io.github.mislam09.dentontransit.SnapshotSource
 import io.github.mislam09.dentontransit.appContext
 import io.github.mislam09.dentontransit.central
 import io.github.mislam09.dentontransit.closeAfter
 import io.github.mislam09.dentontransit.inMemoryDatabase
+import io.github.mislam09.dentontransit.ready
 import io.github.mislam09.dentontransit.snapshotFeed
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -128,6 +132,21 @@ class ScheduleUpdaterTest {
         assertEquals(central("2026-12-13T23:30").toEpochMilli(), info.checkedAt, "the server was last heard from then")
         assertNull(dao.next())
         assertFalse(folder.list().orEmpty().any(), "the file is not needed any more")
+    }
+
+    @Test
+    fun theNextScheduleTakesOverAtMidnightWhileTheAppIsOpen() = runBlocking {
+        downloadTheNextScheduleEarly()
+        val container = AppContainer(database, { _, _ -> throw IOException("offline") }, folder, clock, scope)
+        clock.now = central("2026-12-13T23:59:59.900") // Read again every 100 ms until the test moves it.
+        scope.launch { container.keepScheduleCurrent(connections = emptyFlow()) }
+        container.repository.ready()
+        delay(500)
+        assertEquals(UpdateState.Idle, container.updater.state.value, "nothing is due before midnight")
+
+        clock.now = central("2026-12-14T00:00")
+        withTimeout(30_000) { container.updater.state.first { it == UpdateState.Done(changed = true) } }
+        assertEquals(LocalDate.of(2027, 3, 7).toEpochDay(), dao.info()?.lastDate)
     }
 
     @Test

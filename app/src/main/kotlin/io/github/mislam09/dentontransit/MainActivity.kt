@@ -20,11 +20,7 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
         val container = (application as DentonTransitApplication).container
         lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                container.updater.updateIfDue()
-                // A check that failed offline is still due, so it runs again once there is a connection.
-                networkAvailable().collect { container.updater.updateIfDue() }
-            }
+            repeatOnLifecycle(Lifecycle.State.STARTED) { container.keepScheduleCurrent(networkAvailable()) }
         }
         setContent { TransitApp(container) }
     }
