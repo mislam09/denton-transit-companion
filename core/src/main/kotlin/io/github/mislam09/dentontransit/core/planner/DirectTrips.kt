@@ -14,20 +14,22 @@ fun Timetable.directRides(origin: Place, destination: Place, from: Instant, unti
     val rides = ArrayList<RideLeg>()
     for (run in runs(from, until)) {
         val pattern = run.pattern
-        val alight = pattern.stops.indices.lastOrNull { pattern.stops[it] in destinations && pattern.canAlight[it] }
-            ?: continue
-        val board = (0 until alight).lastOrNull { pattern.stops[it] in origins && pattern.canBoard[it] } ?: continue
-        for (trip in run.firstLeavingFrom(board, earliest) until run.lane.trips.size) {
-            val departure = run.departure(trip, board)
-            if (departure >= until.epochSecond) break
-            rides += RideLeg(
-                trip = run.lane.trips[trip],
-                serviceDate = run.serviceDate,
-                boardIndex = board,
-                alightIndex = alight,
-                departure = Instant.ofEpochSecond(departure),
-                arrival = Instant.ofEpochSecond(run.arrival(trip, alight)),
-            )
+        for (board in pattern.stops.indices) {
+            if (pattern.stops[board] !in origins || !pattern.canBoard[board]) continue
+            val alight = (board + 1..pattern.stops.lastIndex)
+                .firstOrNull { pattern.stops[it] in destinations && pattern.canAlight[it] } ?: break
+            for (trip in run.firstLeavingFrom(board, earliest) until run.lane.trips.size) {
+                val departure = run.departure(trip, board)
+                if (departure >= until.epochSecond) break
+                rides += RideLeg(
+                    trip = run.lane.trips[trip],
+                    serviceDate = run.serviceDate,
+                    boardIndex = board,
+                    alightIndex = alight,
+                    departure = Instant.ofEpochSecond(departure),
+                    arrival = Instant.ofEpochSecond(run.arrival(trip, alight)),
+                )
+            }
         }
     }
     rides.sortWith(compareBy(RideLeg::departure).thenByDescending(RideLeg::arrival))

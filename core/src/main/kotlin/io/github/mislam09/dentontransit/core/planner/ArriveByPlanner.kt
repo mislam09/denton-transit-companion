@@ -13,13 +13,35 @@ class ArriveByPlanner(private val timetable: Timetable, private val maximumRides
 
     /**
      * Journeys that leave [origin] at or after [earliestDeparture] and reach [destination] by [deadline], latest
-     * departure first. For each departure the later rides are the earliest ones that still connect.
+     * departure first. Each is the first to arrive of those with the same departure, rides and walking.
      */
     fun plan(origin: Place, destination: Place, deadline: Instant, earliestDeparture: Instant): List<Journey> {
+        var found = search(origin, destination, deadline, earliestDeparture)
+        val soonest = found.associateByTo(HashMap(), ::effortOf)
+        // The search stops at any journey that meets the deadline, so move the deadline forward until none is left.
+        while (found.isNotEmpty()) {
+            found = search(origin, destination, found.maxOf(Journey::arrival).minusSeconds(1), earliestDeparture)
+                .filter { effortOf(it) in soonest }
+            for (journey in found) {
+                soonest.merge(effortOf(journey), journey) { known, other -> if (other.arrival < known.arrival) other else known }
+            }
+        }
+        return soonest.values.sortedByDescending(Journey::departure)
+    }
+
+    /** Like [plan], but a journey may arrive later than another one that is otherwise the same. */
+    internal fun search(
+        origin: Place,
+        destination: Place,
+        deadline: Instant,
+        earliestDeparture: Instant,
+    ): List<Journey> {
         if (earliestDeparture >= deadline || origin overlaps destination) return emptyList()
         val search = Search(origin, destination, deadline.epochSecond, earliestDeparture.epochSecond)
-        return search.run().map(search::toJourney).sortedByDescending(Journey::departure)
+        return search.run().map(search::toJourney)
     }
+
+    private fun effortOf(journey: Journey) = Triple(journey.departure, journey.rides.size, journey.walkSeconds)
 
     private interface Label {
         val time: Long
@@ -140,7 +162,7 @@ class ArriveByPlanner(private val timetable: Timetable, private val maximumRides
             (0..rides).any { starts[it].dominates(time, walk) }
 
         fun toJourney(start: Start): Journey {
-            var ride = start.ride ?: return Journey(
+            var ride = start.ride?.let(::atFirstPass) ?: return Journey(
                 listOf(WalkLeg(origin.name, destination.name, instant(start.time), instant(start.time + start.walk))),
             )
             val legs = ArrayList<Leg>()
@@ -151,13 +173,21 @@ class ArriveByPlanner(private val timetable: Timetable, private val maximumRides
                 legs += toLeg(ride)
                 val arrival = alightTime(ride)
                 val walk = ride.next.onwardWalk
-                val following = ride.next.ride?.let { earliestConnection(ride, it) }
+                val following = ride.next.ride?.let { atFirstPass(earliestConnection(ride, it)) }
                 if (walk > 0) {
                     val to = following?.let { stopName(it, it.board) } ?: destination.name
                     legs += WalkLeg(stopName(ride, ride.alight), to, arrival, arrival.plusSeconds(walk.toLong()))
                 }
                 ride = following ?: return Journey(legs)
             }
+        }
+
+        /** A loop can pass the same stop twice, and nobody should stay on for the second time. */
+        private fun atFirstPass(ride: Ride): Ride {
+            val pattern = ride.run.pattern
+            val first = (ride.board + 1..ride.alight)
+                .first { pattern.stops[it] == pattern.stops[ride.alight] && pattern.canAlight[it] }
+            return if (first == ride.alight) ride else Ride(ride.run, ride.trip, ride.board, first, ride.next)
         }
 
         /**

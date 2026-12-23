@@ -73,6 +73,33 @@ class ArriveByPlannerTest {
     }
 
     @Test
+    fun `a rider gets off a loop the first time it reaches the stop`() {
+        val feed = feedOf(
+            far + stop("x", 9000.0),
+            listOf(
+                trip("loop", call("a", "10:00"), call("b", "10:10"), call("x", "10:18"), call("b", "10:25")),
+                trip("onward", call("b", "10:30"), call("c", "10:40")),
+            ),
+        )
+        assertEquals(central("2027-02-01T10:10"), plan(feed, "2027-02-01T10:30", to = "b").single().arrival)
+        val withChange = plan(feed, "2027-02-01T11:00").single()
+        assertEquals(central("2027-02-01T10:10"), withChange.rides.first().arrival)
+    }
+
+    @Test
+    fun `of two changes that are otherwise alike the one that arrives first is offered`() {
+        val feed = feedOf(
+            far + stop("d", 9000.0),
+            listOf(
+                trip("in", call("a", "8:00"), call("b", "8:10"), call("d", "8:20")),
+                trip("sooner", call("b", "8:20"), call("c", "8:30")),
+                trip("later", call("d", "8:25"), call("c", "8:45")),
+            ),
+        )
+        assertEquals(listOf("in", "sooner"), plan(feed, "2027-02-01T09:00").single().trips())
+    }
+
+    @Test
     fun `after midnight the trips of the evening before are used`() {
         val feed = feedOf(
             far,
@@ -129,24 +156,6 @@ class ArriveByPlannerTest {
     }
 
     @Test
-    fun `every bay of a station is reached without a walk`() {
-        val stops = listOf(
-            stop("hub", isStation = true), stop("bay1", parent = "hub"), stop("bay2", 80.0, parent = "hub"),
-            stop("c", 6000.0),
-        )
-        val feed = feedOf(
-            stops,
-            listOf(
-                trip("one", call("bay1", "8:00"), call("c", "8:20")),
-                trip("two", call("bay2", "8:10"), call("c", "8:30")),
-            ),
-        )
-        val journey = plan(feed, "2027-02-01T08:40", from = "hub").single()
-        assertEquals(listOf("two"), journey.trips())
-        assertEquals(0, journey.walkSeconds)
-    }
-
-    @Test
     fun `a rule for a station covers its bays, and a rule for one bay goes before it`() {
         val stops = listOf(
             stop("a"), stop("c", 9000.0), stop("hub", isStation = true), stop("bay1", 3000.0, parent = "hub"),
@@ -185,6 +194,24 @@ class ArriveByPlannerTest {
         // 700 m is 759 s on foot, past the limit of 600 s for a walk between unrelated stops.
         assertEquals(emptyList(), plan(feed(parent = null), "2027-02-01T09:00"))
         assertEquals(listOf("in", "out"), plan(feed(parent = "hub"), "2027-02-01T09:00").single().trips())
+    }
+
+    @Test
+    fun `every bay of a station is reached without a walk`() {
+        val stops = listOf(
+            stop("hub", isStation = true), stop("bay1", parent = "hub"), stop("bay2", 80.0, parent = "hub"),
+            stop("c", 6000.0),
+        )
+        val feed = feedOf(
+            stops,
+            listOf(
+                trip("one", call("bay1", "8:00"), call("c", "8:20")),
+                trip("two", call("bay2", "8:10"), call("c", "8:30")),
+            ),
+        )
+        val journey = plan(feed, "2027-02-01T08:40", from = "hub").single()
+        assertEquals(listOf("two"), journey.trips())
+        assertEquals(0, journey.walkSeconds)
     }
 
     @Test

@@ -17,7 +17,7 @@ class LeaveAfterPlanner(private val planner: ArriveByPlanner) {
         val kept = ArrayList<Journey>()
         var limit = until
         while (true) {
-            fun suitable(deadline: Instant) = planner.plan(origin, destination, deadline, from)
+            fun suitable(deadline: Instant) = planner.search(origin, destination, deadline, from)
                 .filter { journey -> kept.all(journey::isEasierThan) }
             val arrival = earliest(from, limit) { suitable(it).minOfOrNull(Journey::arrival) } ?: return kept
             kept += dropMinorAlternatives(suitable(arrival))
@@ -26,7 +26,7 @@ class LeaveAfterPlanner(private val planner: ArriveByPlanner) {
     }
 
     fun earliestArrival(origin: Place, destination: Place, from: Instant, until: Instant): Instant? =
-        earliest(from, until) { planner.plan(origin, destination, it, from).minOfOrNull(Journey::arrival) }
+        earliest(from, until) { planner.search(origin, destination, it, from).minOfOrNull(Journey::arrival) }
 
     private fun earliest(from: Instant, until: Instant, arrivalBy: (deadline: Instant) -> Instant?): Instant? {
         var best = arrivalBy(until) ?: return null

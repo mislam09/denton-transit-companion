@@ -8,9 +8,12 @@ import io.github.mislam09.dentontransit.core.gtfs.Trip
 import java.time.Instant
 import java.time.LocalTime
 
-data class Score(val departure: Long, val rides: Int, val walkSeconds: Int) {
-    fun beats(other: Score) = this != other &&
-        departure >= other.departure && rides <= other.rides && walkSeconds <= other.walkSeconds
+/** Arrival only decides between journeys that are otherwise alike, because any time before the deadline will do. */
+data class Score(val departure: Long, val arrival: Long, val rides: Int, val walkSeconds: Int) {
+    fun beats(other: Score) = when {
+        departure == other.departure && rides == other.rides && walkSeconds == other.walkSeconds -> arrival < other.arrival
+        else -> departure >= other.departure && rides <= other.rides && walkSeconds <= other.walkSeconds
+    }
 }
 
 /**
@@ -35,7 +38,7 @@ class JourneyOracle(private val feed: GtfsFeed, private val walking: WalkingMode
 
         from.mapNotNull(egress::get).minOrNull()
             ?.takeIf { limit - it >= earliest.epochSecond }
-            ?.let { found += Score(limit - it, 0, it) }
+            ?.let { found += Score(limit - it, limit, 0, it) }
 
         fun ride(boarding: Departure, leave: Long, walked: Int, rides: Int) {
             for (index in boarding.index + 1..boarding.trip.stopTimes.lastIndex) {
@@ -44,7 +47,7 @@ class JourneyOracle(private val feed: GtfsFeed, private val walking: WalkingMode
                 if (arrival > limit) return
                 if (call.dropOff == BoardingRule.NONE) continue
                 egress[call.stopId]?.let { walk ->
-                    if (arrival + walk <= limit) found += Score(leave, rides, walked + walk)
+                    if (arrival + walk <= limit) found += Score(leave, arrival + walk, rides, walked + walk)
                 }
                 if (rides == maximumRides) continue
                 for (next in stops.keys) {
@@ -108,4 +111,4 @@ class JourneyOracle(private val feed: GtfsFeed, private val walking: WalkingMode
     }
 }
 
-fun Journey.score() = Score(departure.epochSecond, rides.size, walkSeconds)
+fun Journey.score() = Score(departure.epochSecond, arrival.epochSecond, rides.size, walkSeconds)
