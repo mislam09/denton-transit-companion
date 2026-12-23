@@ -14,6 +14,8 @@ concurrency:
 
 env:
   COMPILE_PLATFORM: platforms;android-37.1
+  # Maven Central answers 429 when many runners ask at once. Gradle's default of three quick attempts gives up too soon.
+  GRADLE_OPTS: -Dorg.gradle.internal.repository.max.tentatives=7 -Dorg.gradle.internal.repository.initial.backoff=1000
 
 jobs:
   build:
