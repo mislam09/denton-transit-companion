@@ -31,6 +31,18 @@ data class ScheduleInfoEntity(
     @PrimaryKey val id: Int = 1,
 )
 
+/**
+ * The single row that describes a schedule that is on this phone but does not start yet. The feed itself is kept as a
+ * file, and becomes the stored schedule on [startsOn].
+ */
+@Entity(tableName = "next_schedule")
+data class NextScheduleEntity(
+    val startsOn: Long,
+    val etag: String?,
+    val lastModified: String?,
+    @PrimaryKey val id: Int = 1,
+)
+
 @Entity(tableName = "stops", indices = [Index("parentId")])
 data class StopEntity(
     @PrimaryKey val id: String,

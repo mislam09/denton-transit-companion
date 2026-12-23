@@ -52,7 +52,7 @@ fun HomeScreen(state: HomeState?, viewModel: HomeViewModel, navigator: Navigator
     ) { padding ->
         if (state == null) return@Screen LoadingBox(Modifier.padding(padding))
         LazyColumn(Modifier.padding(padding), contentPadding = PaddingValues(horizontal = 16.dp)) {
-            state.notice?.let { item { ScheduleNoticeCard(it, navigator::openSchedule) } }
+            items(state.notices) { ScheduleNoticeCard(it, navigator::openSchedule) }
             item {
                 if (state.campus != null) {
                     CampusCard(state.campus, state.today, viewModel, navigator)
@@ -93,13 +93,15 @@ private fun ScheduleNoticeCard(notice: ScheduleNotice, onOpen: () -> Unit) {
                 R.string.notice_not_started_text
         is ScheduleNotice.NoServiceToday ->
             stringResource(R.string.no_service_that_day, formats.date(notice.on)) to R.string.no_service_that_day_text
+        is ScheduleNotice.NextStarts ->
+            stringResource(R.string.notice_next_starts, formats.fullDate(notice.on)) to R.string.notice_next_starts_text
         is ScheduleNotice.EndsSoon ->
             stringResource(R.string.notice_ends_soon, formats.fullDate(notice.on)) to R.string.notice_ends_soon_text
         is ScheduleNotice.NotChecked ->
             stringResource(R.string.notice_not_checked, formats.dateAndTime(notice.since)) to
                 R.string.notice_not_checked_text
     }
-    val aNewScheduleMayHelp = notice !is ScheduleNotice.NoServiceToday
+    val aNewScheduleMayHelp = notice !is ScheduleNotice.NoServiceToday && notice !is ScheduleNotice.NextStarts
     Notice(
         title,
         Modifier.padding(bottom = 12.dp),

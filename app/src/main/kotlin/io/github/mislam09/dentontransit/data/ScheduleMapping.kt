@@ -21,7 +21,11 @@ import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 
-internal fun GtfsFeed.toRows(validators: FeedValidators, importedAt: Instant): ScheduleRows {
+internal fun GtfsFeed.toRows(
+    validators: FeedValidators,
+    importedAt: Instant,
+    checkedAt: Instant = importedAt,
+): ScheduleRows {
     val names = RouteNames(this)
     return ScheduleRows(
         info = ScheduleInfoEntity(
@@ -37,7 +41,7 @@ internal fun GtfsFeed.toRows(validators: FeedValidators, importedAt: Instant): S
             etag = validators.etag,
             lastModified = validators.lastModified,
             importedAt = importedAt.toEpochMilli(),
-            checkedAt = importedAt.toEpochMilli(),
+            checkedAt = checkedAt.toEpochMilli(),
         ),
         stops = stops.map {
             StopEntity(

@@ -28,6 +28,7 @@ import io.github.mislam09.dentontransit.SnapshotSource
 import io.github.mislam09.dentontransit.appContext
 import io.github.mislam09.dentontransit.clockAt
 import io.github.mislam09.dentontransit.data.FeedSource
+import io.github.mislam09.dentontransit.data.db.NextScheduleEntity
 import io.github.mislam09.dentontransit.data.db.RecentTripEntity
 import io.github.mislam09.dentontransit.inMemoryDatabase
 import kotlinx.coroutines.cancel
@@ -35,6 +36,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Rule
 import java.io.IOException
+import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -204,6 +206,18 @@ class TransitAppTest {
         online.set(true)
         tap("Try again")
         waitFor("Next scheduled direct trips today")
+    }
+
+    @Test
+    fun aScheduleThatIsWaitingIsAnnouncedBesideAHoliday() {
+        open(at = "2026-12-25T08:00")
+        waitFor("No service on Fri, Dec 25")
+        val spring = NextScheduleEntity(LocalDate.of(2027, 1, 11).toEpochDay(), etag = null, lastModified = null)
+        runBlocking { container!!.database.scheduleDao().setNext(spring) }
+        waitFor("A new schedule starts on Jan 11, 2027")
+        compose.onNodeWithText("No service on Fri, Dec 25").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Schedule and about").performClick()
+        waitFor("Starts on Jan 11, 2027 and is already on this phone")
     }
 
     @Test

@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Upsert
 import io.github.mislam09.dentontransit.core.gtfs.BoardingRule
 import kotlinx.coroutines.flow.Flow
 
@@ -30,6 +31,18 @@ abstract class ScheduleDao {
 
     @Query("UPDATE schedule_info SET checkedAt = :checkedAt")
     abstract suspend fun markChecked(checkedAt: Long)
+
+    @Query("SELECT * FROM next_schedule")
+    abstract fun observeNext(): Flow<NextScheduleEntity?>
+
+    @Query("SELECT * FROM next_schedule")
+    abstract suspend fun next(): NextScheduleEntity?
+
+    @Upsert
+    abstract suspend fun setNext(next: NextScheduleEntity)
+
+    @Query("DELETE FROM next_schedule")
+    abstract suspend fun clearNext()
 
     @Query("SELECT * FROM stops")
     abstract suspend fun stops(): List<StopEntity>
@@ -104,9 +117,10 @@ abstract class ScheduleDao {
     )
     abstract suspend fun stopTimesOnRoute(routeId: String): List<StopTimeEntity>
 
-    /** Replaces the whole schedule. If anything fails, the previous schedule is left as it was. */
+    /** Replaces the whole schedule, and forgets the next one. If anything fails, the previous schedule is left as it was. */
     @Transaction
     open suspend fun replaceSchedule(rows: ScheduleRows) {
+        clearNext()
         clearInfo()
         clearStops()
         clearRoutes()

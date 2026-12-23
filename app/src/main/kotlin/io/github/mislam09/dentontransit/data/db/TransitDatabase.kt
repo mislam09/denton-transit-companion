@@ -13,6 +13,7 @@ import androidx.room.migration.AutoMigrationSpec
     autoMigrations = [AutoMigration(from = 1, to = 2, spec = TransitDatabase.WithoutRailFlag::class)],
     entities = [
         ScheduleInfoEntity::class,
+        NextScheduleEntity::class,
         StopEntity::class,
         RouteEntity::class,
         TripEntity::class,

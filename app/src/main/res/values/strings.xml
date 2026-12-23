@@ -61,6 +61,8 @@
     <string name="notice_ended_text">The app shows no departures after that date. Check for a newer schedule.</string>
     <string name="notice_not_started">This schedule starts on %1$s</string>
     <string name="notice_not_started_text">There are no departures before that date.</string>
+    <string name="notice_next_starts">A new schedule starts on %1$s</string>
+    <string name="notice_next_starts_text">It is already on this phone and takes over that day. Until then you cannot plan trips for later dates.</string>
     <string name="notice_ends_soon">This schedule ends on %1$s</string>
     <string name="notice_ends_soon_text">Dates after that need a newer schedule from DCTA.</string>
     <string name="notice_not_checked">Last checked on %1$s</string>
@@ -165,7 +167,9 @@
     <string name="info_version">Version</string>
     <string name="info_dates">Valid</string>
     <string name="date_range">%1$s to %2$s</string>
-    <string name="info_downloaded">Downloaded</string>
+    <string name="info_next">Next schedule</string>
+    <string name="info_next_value">Starts on %1$s and is already on this phone</string>
+    <string name="info_installed">Installed</string>
     <string name="info_checked">Last checked for changes</string>
     <string name="info_contents">Contents</string>
     <string name="info_contents_value">Routes: %1$d, stops: %2$d, trips: %3$d</string>
@@ -174,7 +178,6 @@
     <string name="downloading">Downloading the schedule\u2026</string>
     <string name="importing">Importing the schedule\u2026</string>
     <string name="update_installed">A new schedule was installed.</string>
-    <string name="update_upcoming">You have the current schedule. The next one starts on %1$s. Open the app with a connection from then on to get it.</string>
     <string name="update_not_needed">You have the current schedule.</string>
     <string name="update_failed">The update failed</string>
     <string name="old_schedule_kept">Your downloaded schedule is unchanged.</string>

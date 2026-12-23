@@ -21,6 +21,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -95,9 +96,12 @@ class ScheduleRepository(private val database: TransitDatabase, private val scop
 
     val info: Flow<ScheduleInfoEntity?> = dao.observeInfo()
 
-    val schedule: StateFlow<ScheduleState> = info
-        .distinctUntilChangedBy { it?.importedAt }
-        .map { if (it == null) ScheduleState.Missing else load() }
+    /** The date from which another schedule, already on this phone, takes over. */
+    val nextStartsOn: Flow<LocalDate?> = dao.observeNext().map { it?.startsOn?.let(LocalDate::ofEpochDay) }
+
+    val schedule: StateFlow<ScheduleState> = combine(info, nextStartsOn, ::Pair)
+        .distinctUntilChangedBy { (info, nextStartsOn) -> info?.importedAt to nextStartsOn }
+        .map { (info, _) -> if (info == null) ScheduleState.Missing else load() }
         .flowOn(Dispatchers.Default)
         .stateIn(scope, SharingStarted.Eagerly, ScheduleState.Loading)
 
@@ -174,11 +178,13 @@ class ScheduleRepository(private val database: TransitDatabase, private val scop
 
     private suspend fun load(): ScheduleState = database.withTransaction {
         val info = dao.info() ?: return@withTransaction ScheduleState.Missing
+        // From the day the next schedule starts, this one no longer says what runs.
+        val lastDate = listOfNotNull(info.lastDate, dao.next()?.let { it.startsOn - 1 }).min()
         val exceptions = dao.serviceExceptions().groupBy { it.serviceId }
         val calendar = ServiceCalendar(
             dao.services().map { it.toService(exceptions[it.id].orEmpty()) },
             LocalDate.ofEpochDay(info.firstDate),
-            LocalDate.ofEpochDay(info.lastDate),
+            LocalDate.ofEpochDay(lastDate),
         )
         val stops = dao.stops().map { it.toStop() }.associateBy(Stop::id)
         val routes = dao.routes().associateBy(RouteEntity::id)

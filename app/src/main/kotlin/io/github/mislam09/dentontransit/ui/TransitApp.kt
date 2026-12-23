@@ -199,8 +199,9 @@ private fun NavGraphBuilder.screens(container: AppContainer, schedule: Schedule,
     }
     composable(SCHEDULE) {
         val info by container.repository.info.collectAsStateWithLifecycle(null)
+        val nextStartsOn by container.repository.nextStartsOn.collectAsStateWithLifecycle(null)
         val update by container.updater.state.collectAsStateWithLifecycle()
-        ScheduleScreen(info, schedule, update, container.updater::update, navigator::back)
+        ScheduleScreen(info, nextStartsOn, schedule, update, container.updater::update, navigator::back)
     }
 }
 

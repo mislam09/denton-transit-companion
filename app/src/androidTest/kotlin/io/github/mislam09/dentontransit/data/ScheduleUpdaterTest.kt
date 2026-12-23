@@ -98,20 +98,54 @@ class ScheduleUpdaterTest {
         assertFalse(folder.list().orEmpty().any(), "partial downloads must not pile up")
     }
 
-    @Test
-    fun aScheduleThatHasNotStartedWaitsWhileTheOldOneIsInForce() = runBlocking {
+    /** Stores an autumn schedule, then downloads the published one on the evening before it starts. */
+    private suspend fun downloadTheNextScheduleEarly() {
         val autumn = snapshotFeed.info.copy(firstDate = LocalDate.of(2026, 8, 24), lastDate = LocalDate.of(2026, 12, 13))
-        val validators = FeedValidators("\"autumn\"", null)
-        dao.replaceSchedule(snapshotFeed.copy(info = autumn).toRows(validators, central("2026-08-20T12:00")))
-
+        dao.replaceSchedule(snapshotFeed.copy(info = autumn).toRows(autumnValidators, central("2026-08-20T12:00")))
         clock.now = central("2026-12-13T23:30")
-        assertEquals(UpdateState.Upcoming(LocalDate.of(2026, 12, 14)), update())
+        assertEquals(UpdateState.Done(changed = false), update())
         assertEquals(LocalDate.of(2026, 12, 13).toEpochDay(), dao.info()?.lastDate)
+        assertEquals(LocalDate.of(2026, 12, 14).toEpochDay(), dao.next()?.startsOn)
         assertEquals(clock.millis(), dao.info()?.checkedAt)
+    }
+
+    private val autumnValidators = FeedValidators("\"autumn\"", null)
+    private val snapshotValidators = FeedValidators("\"snapshot\"", null)
+
+    @Test
+    fun theNextScheduleTakesOverOnItsFirstDayWithoutAConnection() = runBlocking {
+        downloadTheNextScheduleEarly()
+        source = FeedSource { _, _ -> throw IOException("offline") }
+        updater.updateIfDue()
+        assertEquals(1, requests.size, "nothing is due before midnight")
 
         clock.now = central("2026-12-14T00:30")
+        updater.updateIfDue()
+        withTimeout(30_000) { updater.state.first { it == UpdateState.Done(changed = true) } }
+        val info = dao.info()!!
+        assertEquals(LocalDate.of(2027, 3, 7).toEpochDay(), info.lastDate)
+        assertEquals("\"snapshot\"", info.etag)
+        assertEquals(central("2026-12-13T23:30").toEpochMilli(), info.checkedAt, "the server was last heard from then")
+        assertNull(dao.next())
+        assertFalse(folder.list().orEmpty().any(), "the file is not needed any more")
+    }
+
+    @Test
+    fun theNextScheduleIsDownloadedOnce() = runBlocking {
+        downloadTheNextScheduleEarly()
+        source = FeedSource { _, _ -> FetchResult.NotModified }
+        assertEquals(UpdateState.Done(changed = false), update())
+        assertEquals(listOf<FeedValidators?>(autumnValidators, snapshotValidators), requests)
+        assertEquals(LocalDate.of(2026, 12, 14).toEpochDay(), dao.next()?.startsOn)
+    }
+
+    @Test
+    fun aNextScheduleThatWasDamagedOnThePhoneIsFetchedAgain() = runBlocking {
+        downloadTheNextScheduleEarly()
+        folder.listFiles()!!.single().writeText("damaged")
+        clock.now = central("2026-12-14T00:30")
         assertEquals(UpdateState.Done(changed = true), update())
-        assertEquals(listOf<FeedValidators?>(validators, validators), requests)
+        assertEquals(listOf<FeedValidators?>(autumnValidators, autumnValidators), requests)
         assertEquals(LocalDate.of(2027, 3, 7).toEpochDay(), dao.info()?.lastDate)
     }
 

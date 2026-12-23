@@ -46,6 +46,7 @@ private const val PROJECT_URL = "https://github.com/mislam09/denton-transit-comp
 @Composable
 fun ScheduleScreen(
     info: ScheduleInfoEntity?,
+    nextStartsOn: LocalDate?,
     schedule: Schedule,
     update: UpdateState,
     onUpdate: () -> Unit,
@@ -54,7 +55,7 @@ fun ScheduleScreen(
     val links = LocalUriHandler.current
     Screen(title = { ScreenTitle(stringResource(R.string.schedule_and_about)) }, onBack = onBack) { padding ->
         Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-            if (info != null) InfoPanel(info, schedule)
+            if (info != null) InfoPanel(info, nextStartsOn, schedule)
             UpdateControls(update, onUpdate)
             SectionHeader(stringResource(R.string.about))
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -77,7 +78,7 @@ fun ScheduleScreen(
 }
 
 @Composable
-private fun InfoPanel(info: ScheduleInfoEntity, schedule: Schedule) {
+private fun InfoPanel(info: ScheduleInfoEntity, nextStartsOn: LocalDate?, schedule: Schedule) {
     val formats = LocalFormats.current
     fun date(epochDay: Long) = formats.fullDate(LocalDate.ofEpochDay(epochDay))
     fun moment(millis: Long) = formats.dateAndTime(Instant.ofEpochMilli(millis))
@@ -85,7 +86,8 @@ private fun InfoPanel(info: ScheduleInfoEntity, schedule: Schedule) {
         R.string.info_agency to info.agencyName,
         info.version?.let { R.string.info_version to it },
         R.string.info_dates to stringResource(R.string.date_range, date(info.firstDate), date(info.lastDate)),
-        R.string.info_downloaded to moment(info.importedAt),
+        nextStartsOn?.let { R.string.info_next to stringResource(R.string.info_next_value, formats.fullDate(it)) },
+        R.string.info_installed to moment(info.importedAt),
         R.string.info_checked to moment(info.checkedAt),
         R.string.info_contents to stringResource(
             R.string.info_contents_value, schedule.routes.size, schedule.stops.size, info.tripCount,
@@ -119,8 +121,6 @@ private fun ColumnScope.UpdateControls(update: UpdateState, onUpdate: () -> Unit
             UpdateState.Importing -> Progress(R.string.importing)
             is UpdateState.Done ->
                 Text(stringResource(if (update.changed) R.string.update_installed else R.string.update_not_needed))
-            is UpdateState.Upcoming ->
-                Text(stringResource(R.string.update_upcoming, LocalFormats.current.fullDate(update.startsOn)))
             is UpdateState.Failed -> Notice(
                 stringResource(R.string.update_failed),
                 text = stringResource(failureText(update.reason)) + " " + stringResource(R.string.old_schedule_kept),

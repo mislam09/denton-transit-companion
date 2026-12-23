@@ -53,23 +53,25 @@ cd denton-transit-companion
 ```
 
 **Import.** The app asks DCTA's server for the feed with the `ETag` of the copy it has, so an unchanged schedule is not
-downloaded again. It checks at most every 12 hours, when the app is open. A new feed is checked first. It is
-rejected if any row of its calendar cannot be read or if more than 1% of the trips it mentions are unusable, for
-instance because their route, service or stops are missing. Then it replaces the old one in a single Room transaction.
-If the download, the check or the write fails, the old schedule stays in use. It also stays while it is still in force and the new one has not started. Saved stops are kept separately
-and survive an update even if DCTA removes the stop.
+downloaded again. It checks at most every 12 hours, when the app is open. A new feed is checked first. It is rejected if
+any row of its calendar cannot be read or if more than 1% of the trips it mentions are unusable, for instance because
+their route, service or stops are missing. Then it replaces the old one in a single Room transaction. If the download,
+the check or the write fails, the old schedule stays in use. A schedule that DCTA publishes before it starts is kept on
+the phone and takes over on its first day, with or without a connection. Saved stops, routes and recent trips are kept
+separately. They survive an update even if DCTA removes the stop, and follow it by name if its id changes.
 
 **Service days.** Times past 24:00:00 belong to the previous service day, so just after midnight the app also looks at
 yesterday's trips. Times count from noon minus 12 hours in DCTA's time zone, as GTFS defines them, which keeps the
 schedule right on the days when clocks change. Holidays come from `calendar_dates.txt`. Dates outside the schedule are
 reported as such.
 
-**Trip planning.** The planner is a multi-criteria [RAPTOR](https://doi.org/10.1287/trsc.2014.0534) search run
-backwards from the deadline. It finds the exact Pareto set over latest departure, number of rides and walking time for
-up to four rides, starting at most four hours before the deadline. The app then hides options that save only a few steps
-by leaving much earlier. "Leave after" finds the earliest arrival by bisecting on the deadline, so there is one search
-to get right instead of two. It also offers trips that arrive up to 15 minutes later if they save a transfer or at least
-three minutes of walking, so a direct bus is not hidden by a trip that arrives a minute sooner.
+**Trip planning.** The planner is a multi-criteria [RAPTOR](https://doi.org/10.1287/trsc.2014.0534) search run backwards
+from the deadline. It finds the exact Pareto set over latest departure, number of rides and walking time for up to four
+rides, and of equal options the one that arrives first. It looks at the four hours before the deadline, and at the rest
+of the day when they have nothing. The app then hides options that save only a few steps by leaving much earlier. "Leave
+after" finds the earliest arrival by bisecting on the deadline, so there is one search to get right instead of two. It
+also offers trips that arrive up to 15 minutes later if they save a transfer or at least three minutes of walking, so a
+direct bus is not hidden by a trip that arrives a minute sooner.
 
 **Names.** Route names in DCTA's feed are single end points ("Morse Transfer" for route R3), and its bus headsigns name
 the line and are the same in both directions. The app works out where each trip goes from its last stop and shows the
@@ -82,7 +84,8 @@ headsign beside it.
   times "approx."
 - The feed has no transfer times or walking paths. Walks are estimated from straight-line distance, stretched by 30% and
   walked at 1.2 m/s, up to 10 minutes each. A change of bus allows 2 minutes plus the walk. If DCTA adds
-  `transfers.txt`, its stop-to-stop rules take priority.
+  `transfers.txt`, its rules for stops and stations take priority.
+- When DCTA publishes a schedule in advance, trips from its first day on can be planned only once it has taken over.
 - DCTA's feed has no GoZone on-demand service, so the app does not either.
 - Campus trips depend on stops named "UNT Transfer" and "Discovery Park". If DCTA renames them, that card says so and
   the rest of the app keeps working.

@@ -16,13 +16,13 @@ import java.time.Clock
 class AppContainer(
     val database: TransitDatabase,
     source: FeedSource,
-    downloadDirectory: File,
+    feedDirectory: File,
     val clock: Clock,
     val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) {
     val saved = database.savedDao()
     val repository = ScheduleRepository(database, scope)
-    val updater = ScheduleUpdater(source, database.scheduleDao(), downloadDirectory, clock, scope)
+    val updater = ScheduleUpdater(source, database.scheduleDao(), feedDirectory, clock, scope)
 }
 
 class DentonTransitApplication : Application() {
@@ -30,7 +30,7 @@ class DentonTransitApplication : Application() {
         AppContainer(
             database = TransitDatabase.open(this),
             source = HttpFeedSource(FEED_URL),
-            downloadDirectory = cacheDir,
+            feedDirectory = filesDir,
             clock = Clock.systemUTC(),
         )
     }

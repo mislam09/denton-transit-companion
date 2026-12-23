@@ -34,7 +34,7 @@ import java.time.LocalTime
 
 data class HomeState(
     val today: LocalDate,
-    val notice: ScheduleNotice?,
+    val notices: List<ScheduleNotice>,
     val campus: CampusCard?,
     val savedStops: List<SavedStop>,
     val routes: List<RouteShortcut>,
@@ -48,6 +48,9 @@ sealed interface ScheduleNotice {
     data class NotStarted(val startsOn: LocalDate) : ScheduleNotice
 
     data class NoServiceToday(val on: LocalDate) : ScheduleNotice
+
+    /** Another schedule, already on this phone, takes over then. */
+    data class NextStarts(val on: LocalDate) : ScheduleNotice
 
     data class EndsSoon(val on: LocalDate) : ScheduleNotice
 
@@ -87,8 +90,8 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
 
     private val now = container.clock.minutes()
 
-    private val notice = combine(repository.info, schedule, now) { info, schedule, now ->
-        info?.let { noticeFor(schedule, Instant.ofEpochMilli(it.checkedAt), now) }
+    private val notices = combine(repository.info, repository.nextStartsOn, schedule, now) { info, next, schedule, now ->
+        info?.let { noticesFor(schedule, next, Instant.ofEpochMilli(it.checkedAt), now) }.orEmpty()
     }
 
     private val recentTrips = container.saved.observeTrips(RECENT_TRIPS)
@@ -113,9 +116,9 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
 
     private val saved = combine(savedStops, routes, trips, ::Triple)
 
-    val state: StateFlow<HomeState?> = combine(schedule, now, notice, campus, saved) { schedule, now, notice, campus, saved ->
+    val state: StateFlow<HomeState?> = combine(schedule, now, notices, campus, saved) { schedule, now, notices, campus, saved ->
         val (stops, routes, trips) = saved
-        HomeState(schedule.time.dateOf(now), notice, campus, stops, routes, trips)
+        HomeState(schedule.time.dateOf(now), notices, campus, stops, routes, trips)
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -133,17 +136,24 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     fun removeTrip(trip: RecentTripEntity) =
         viewModelScope.launch { container.saved.removeTrip(trip.fromStopId, trip.toStopId) }
 
-    private fun noticeFor(schedule: Schedule, checkedAt: Instant, now: Instant): ScheduleNotice? {
+    private fun noticesFor(
+        schedule: Schedule,
+        nextStartsOn: LocalDate?,
+        checkedAt: Instant,
+        now: Instant,
+    ): List<ScheduleNotice> {
         val today = schedule.time.dateOf(now)
         val calendar = schedule.calendar
-        return when {
+        val next = nextStartsOn?.let(ScheduleNotice::NextStarts)
+        val current = when {
             today > calendar.lastDate -> ScheduleNotice.Ended(calendar.lastDate)
             today < calendar.firstDate -> ScheduleNotice.NotStarted(calendar.firstDate)
             calendar.activeOn(today).isEmpty() -> ScheduleNotice.NoServiceToday(today)
-            today.plusDays(ENDS_SOON_DAYS) >= calendar.lastDate -> ScheduleNotice.EndsSoon(calendar.lastDate)
+            next == null && today.plusDays(ENDS_SOON_DAYS) >= calendar.lastDate -> ScheduleNotice.EndsSoon(calendar.lastDate)
             Duration.between(checkedAt, now) > CHECK_OVERDUE -> ScheduleNotice.NotChecked(checkedAt)
             else -> null
         }
+        return listOfNotNull(current, next)
     }
 
     private suspend fun campusCard(

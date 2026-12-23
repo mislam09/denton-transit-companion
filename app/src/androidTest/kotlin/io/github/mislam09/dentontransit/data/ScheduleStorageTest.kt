@@ -17,6 +17,7 @@ import io.github.mislam09.dentontransit.core.planner.ArriveByPlanner
 import io.github.mislam09.dentontransit.core.planner.Journey
 import io.github.mislam09.dentontransit.core.planner.Timetable
 import io.github.mislam09.dentontransit.CENTRAL
+import io.github.mislam09.dentontransit.data.db.NextScheduleEntity
 import io.github.mislam09.dentontransit.data.db.RecentTripEntity
 import io.github.mislam09.dentontransit.data.db.SavedStopEntity
 import io.github.mislam09.dentontransit.inMemoryDatabase
@@ -26,6 +27,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import java.time.DayOfWeek
 import java.time.Instant
@@ -76,6 +78,16 @@ class ScheduleStorageTest {
         assertEquals(
             LocalDate.of(2026, 12, 26), repository.nextServiceDate(schedule, listOf(union4), LocalDate.of(2026, 12, 25)),
         )
+    }
+
+    @Test
+    fun theScheduleCountsOnlyUntilTheNextOneStarts() = runBlocking {
+        import(snapshotFeed)
+        assertEquals(LocalDate.of(2027, 3, 7), repository.ready().calendar.lastDate)
+        val startsOn = LocalDate.of(2027, 1, 11)
+        dao.setNext(NextScheduleEntity(startsOn.toEpochDay(), etag = null, lastModified = null))
+        withTimeout(30_000) { repository.schedule.first { it is ScheduleState.Ready && it.schedule.calendar.lastDate < startsOn } }
+        assertEquals(LocalDate.of(2027, 1, 10), repository.ready().calendar.lastDate)
     }
 
     @Test

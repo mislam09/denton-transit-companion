@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 2,
-    "identityHash": "9d9f94a99324a651c05652142107e0c8",
+    "identityHash": "467827a17cc0d55c59e53ddbe93d7832",
     "entities": [
       {
         "tableName": "schedule_info",
@@ -80,6 +80,40 @@
             "columnName": "checkedAt",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "next_schedule",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`startsOn` INTEGER NOT NULL, `etag` TEXT, `lastModified` TEXT, `id` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "startsOn",
+            "columnName": "startsOn",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "etag",
+            "columnName": "etag",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "lastModified",
+            "columnName": "lastModified",
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "id",
@@ -590,7 +624,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '9d9f94a99324a651c05652142107e0c8')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '467827a17cc0d55c59e53ddbe93d7832')"
     ]
   }
 }

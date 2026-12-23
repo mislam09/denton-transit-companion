@@ -4,8 +4,8 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 
 /*
- * What the user has saved. Imports never touch these tables. Each row keeps the name it was saved under, so that it
- * can still be shown when a later schedule no longer has the stop or route.
+ * What the user has saved. An import only changes an id here to follow a stop or route that got another one. Each row
+ * keeps the name it was saved under, so that it can still be shown when a later schedule lacks the stop or route.
  */
 
 @Entity(tableName = "saved_stops")
