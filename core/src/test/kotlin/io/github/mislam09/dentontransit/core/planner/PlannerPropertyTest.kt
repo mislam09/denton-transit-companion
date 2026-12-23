@@ -1,0 +1,139 @@
+package io.github.mislam09.dentontransit.core.planner
+
+import io.github.mislam09.dentontransit.core.central
+import io.github.mislam09.dentontransit.core.feedOf
+import io.github.mislam09.dentontransit.core.gtfs.BoardingRule
+import io.github.mislam09.dentontransit.core.gtfs.GtfsFeed
+import io.github.mislam09.dentontransit.core.gtfs.StopTime
+import io.github.mislam09.dentontransit.core.gtfs.TransferKind
+import io.github.mislam09.dentontransit.core.gtfs.TransferRule
+import io.github.mislam09.dentontransit.core.gtfs.Trip
+import io.github.mislam09.dentontransit.core.service
+import io.github.mislam09.dentontransit.core.stop
+import java.time.Duration
+import java.time.Instant
+import kotlin.random.Random
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** Compares the planner with [JourneyOracle] on small random networks full of awkward cases. */
+class PlannerPropertyTest {
+    @Test
+    fun `finds exactly the best journeys on random networks`() {
+        var answered = 0
+        var withTransfer = 0
+        repeat(1000) { seed ->
+            val random = Random(seed)
+            val feed = randomFeed(random)
+            val walking = WalkingModel(maximumWalkSeconds = 420)
+            val timetable = Timetable(feed, walking)
+            val planner = ArriveByPlanner(timetable, maximumRides = 3)
+            val oracle = JourneyOracle(feed, walking, maximumRides = 3)
+            repeat(3) {
+                val (from, to) = feed.stops.map { it.id }.shuffled(random).take(2)
+                val origin = timetable.place(from)!!
+                val destination = timetable.place(to)!!
+                val deadline = MIDNIGHT.plusSeconds(random.nextLong(-1200, 6000))
+                val earliest = deadline.minusSeconds(random.nextLong(3600, 9000))
+                if (origin overlaps destination || origin.stopIds.isEmpty() || destination.stopIds.isEmpty()) {
+                    return@repeat
+                }
+
+                val journeys = planner.plan(origin, destination, deadline, earliest)
+
+                val expected = oracle.bestScores(origin.stopIds, destination.stopIds, deadline, earliest)
+                assertEquals(expected, journeys.map(Journey::score).toSet(), "seed $seed, $from to $to by $deadline")
+                assertEquals(expected.size, journeys.size, "seed $seed has duplicate options")
+                journeys.forEach { assertPossible(it, origin, destination, deadline, earliest, timetable) }
+                if (journeys.isNotEmpty()) answered++
+                if (journeys.any { it.transfers > 0 }) withTransfer++
+            }
+        }
+        // Guards against a generator that only produces trivial networks.
+        assertTrue(answered > 1000, "only $answered searches had an answer")
+        assertTrue(withTransfer > 200, "only $withTransfer searches needed a transfer")
+    }
+
+    private fun randomFeed(random: Random): GtfsFeed {
+        val stops = buildList {
+            add(stop("station", isStation = true))
+            repeat(2) { add(stop("bay$it", 60.0 * it, 0.0, parent = "station")) }
+            repeat(5) { add(stop("s$it", random.nextDouble(-1500.0, 1500.0), random.nextDouble(-1500.0, 1500.0))) }
+        }
+        val platforms = stops.filterNot { it.isStation }.map { it.id }
+        val services = listOf(
+            service("daily"),
+            service("odd", removed = setOf("2027-01-13")),
+            service("eve", "2027-01-13", "2027-01-13"),
+        )
+        val trips = List(random.nextInt(6, 12)) { randomTrip(it, platforms, services.random(random).id, random) }
+        // Repeats of a trip share its stops, and the slow ones are overtaken by those that start after them.
+        val repeats = trips.take(3).flatMapIndexed { index, trip ->
+            List(4) { shifted(trip, "repeat$index-$it", random.nextInt(1, 30) * 60, random.nextInt(0, 3) * 480) }
+        }
+        val transfers = List(random.nextInt(0, 4)) {
+            TransferRule(
+                platforms.random(random), platforms.random(random), TransferKind.entries.random(random),
+                random.nextInt(0, 6).takeIf { it > 0 }?.times(60),
+            )
+        }.distinctBy { it.fromStopId to it.toStopId }
+        return feedOf(stops, trips + repeats, services, transfers)
+    }
+
+    private fun randomTrip(number: Int, platforms: List<String>, service: String, random: Random): Trip {
+        // From 23:00 to 01:00, written as either service day.
+        var clock = if (random.nextInt(3) > 0) random.nextInt(82_800, 90_000) else random.nextInt(0, 3_600)
+        clock -= clock % 60
+        val calls = List(random.nextInt(3, 7)) {
+            val arrival = clock
+            val departure = arrival + if (random.nextInt(4) == 0) 120 else 0
+            clock = departure + random.nextInt(1, 9) * 60
+            StopTime(
+                platforms.random(random), arrival, departure, approximate = false,
+                pickup = if (random.nextInt(8) == 0) BoardingRule.NONE else BoardingRule.REGULAR,
+                dropOff = if (random.nextInt(8) == 0) BoardingRule.NONE else BoardingRule.REGULAR,
+            )
+        }
+        return Trip("t$number", "r", service, 0, null, calls)
+    }
+
+    private fun shifted(trip: Trip, id: String, later: Int, slower: Int) = trip.copy(
+        id = id,
+        stopTimes = trip.stopTimes.mapIndexed { index, call ->
+            val shift = later + if (index == 0) 0 else slower
+            call.copy(arrival = call.arrival + shift, departure = call.departure + shift)
+        },
+    )
+
+    private companion object {
+        val MIDNIGHT: Instant = central("2027-01-14T00:00")
+    }
+}
+
+/** Checks a journey leg by leg against the timetable's own rules. */
+fun assertPossible(
+    journey: Journey,
+    origin: Place,
+    destination: Place,
+    deadline: Instant,
+    earliest: Instant,
+    timetable: Timetable,
+) {
+    assertTrue(journey.departure >= earliest && journey.arrival <= deadline, "outside the requested times: $journey")
+    assertTrue(journey.legs.zipWithNext().all { (a, b) -> a.arrival <= b.departure }, "legs overlap: $journey")
+    for (ride in journey.rides) {
+        assertTrue(ride.board.pickup != BoardingRule.NONE && ride.alight.dropOff != BoardingRule.NONE)
+        assertTrue(timetable.calendar.activeOn(ride.serviceDate).contains(ride.trip.serviceId))
+        assertEquals(timetable.time.instant(ride.serviceDate, ride.board.departure), ride.departure)
+        assertEquals(timetable.time.instant(ride.serviceDate, ride.alight.arrival), ride.arrival)
+    }
+    for ((first, second) in journey.rides.zipWithNext()) {
+        val change = timetable.changesInto(timetable.indexOf(second.board.stopId))
+            .single { it.from == timetable.indexOf(first.alight.stopId) }
+        val available = Duration.between(first.arrival, second.departure).seconds
+        assertTrue(available >= change.totalSeconds, "transfer too short: $journey")
+    }
+    if (journey.legs.first() is RideLeg) assertTrue(journey.rides.first().board.stopId in origin.stopIds)
+    if (journey.legs.last() is RideLeg) assertTrue(journey.rides.last().alight.stopId in destination.stopIds)
+}
