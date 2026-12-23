@@ -24,6 +24,13 @@ class ServiceTimeTest {
     }
 
     @Test
+    fun `a calendar day starts at midnight on the clock even when clocks change`() {
+        for (date in listOf("2027-01-13", "2027-03-14", "2027-11-07")) {
+            assertEquals(central("${date}T00:00"), time.startOfCalendarDay(LocalDate.parse(date)), date)
+        }
+    }
+
+    @Test
     fun `just after midnight the previous service day is still running`() {
         val windows = time.windows(central("2027-01-14T00:15"), central("2027-01-14T01:15"), seconds("25:30"))
         assertEquals(
