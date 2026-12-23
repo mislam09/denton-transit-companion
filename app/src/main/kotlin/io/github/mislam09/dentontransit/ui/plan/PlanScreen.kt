@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -35,6 +36,7 @@ import io.github.mislam09.dentontransit.R
 import io.github.mislam09.dentontransit.core.gtfs.Stop
 import io.github.mislam09.dentontransit.core.planner.Journey
 import io.github.mislam09.dentontransit.core.planner.NoJourneyReason
+import io.github.mislam09.dentontransit.core.planner.PlanResult
 import io.github.mislam09.dentontransit.core.planner.TimeConstraint
 import io.github.mislam09.dentontransit.ui.Navigator
 import io.github.mislam09.dentontransit.ui.common.DateButton
@@ -48,6 +50,7 @@ import io.github.mislam09.dentontransit.ui.common.Screen
 import io.github.mislam09.dentontransit.ui.common.ScreenTitle
 import io.github.mislam09.dentontransit.ui.common.TimeButton
 import io.github.mislam09.dentontransit.ui.search.StopPicker
+import java.time.Instant
 
 private enum class End { FROM, TO }
 
@@ -83,39 +86,62 @@ fun PlanScreen(state: PlanState?, viewModel: PlanViewModel, navigator: Navigator
             when (val outcome = state.outcome) {
                 PlanOutcome.Incomplete -> item { FootNote(stringResource(R.string.plan_incomplete)) }
                 PlanOutcome.Searching -> item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-                is PlanOutcome.NotFound -> item { NotFoundNotice(outcome, state, viewModel) }
-                is PlanOutcome.Found -> {
-                    itemsIndexed(outcome.journeys, key = { _, it -> it.listKey() }) {
-                            index, journey ->
-                        JourneyCard(
-                            journey = journey,
-                            schedule = state.schedule,
-                            deadline = state.deadline.takeIf { state.constraint == TimeConstraint.ARRIVE_BY },
-                            initiallyOpen = index == 0,
-                            onOpenRide = { navigator.openTrip(it.trip.id, it.serviceDate, it.board.stopId) },
-                        )
-                    }
-                    item {
-                        if (outcome.mayHaveMore) {
-                            OutlinedButton(viewModel::showMore, Modifier.fillMaxWidth()) {
-                                Text(
-                                    when (state.constraint) {
-                                        TimeConstraint.ARRIVE_BY -> stringResource(R.string.show_earlier)
-                                        TimeConstraint.DEPART_AFTER -> stringResource(R.string.show_later)
-                                    },
-                                )
-                            }
-                        }
-                        FootNote(stringResource(R.string.plan_footnote))
-                    }
+                is PlanOutcome.Answer -> when (val result = outcome.result) {
+                    is PlanResult.NotFound -> item { NotFoundNotice(result, state, viewModel) }
+                    is PlanResult.Found -> options(result, state, viewModel, navigator)
                 }
             }
         }
     }
 }
 
+private fun LazyListScope.options(
+    found: PlanResult.Found,
+    state: PlanState,
+    viewModel: PlanViewModel,
+    navigator: Navigator,
+) {
+    if (found.farFromTime) item { FarFromTimeNotice(found, state) }
+    itemsIndexed(found.journeys, key = { _, it -> it.listKey() }) { index, journey ->
+        JourneyCard(
+            journey = journey,
+            schedule = state.schedule,
+            deadline = state.requested.takeIf { state.constraint == TimeConstraint.ARRIVE_BY },
+            initiallyOpen = index == 0,
+            onOpenRide = { navigator.openTrip(it.trip.id, it.serviceDate, it.board.stopId) },
+        )
+    }
+    item {
+        if (found.continueAt != null) {
+            OutlinedButton(viewModel::showMore, Modifier.fillMaxWidth()) {
+                Text(
+                    when (state.constraint) {
+                        TimeConstraint.ARRIVE_BY -> stringResource(R.string.show_earlier)
+                        TimeConstraint.DEPART_AFTER -> stringResource(R.string.show_later)
+                    },
+                )
+            }
+        }
+        FootNote(stringResource(R.string.plan_footnote))
+    }
+}
+
 /** Two options that leave together always differ in rides or walking, or one of them would have been dropped. */
-private fun Journey.listKey() = "$departure/$arrival/${rides.size}/$walkSeconds"
+private fun Journey.listKey() = "$departure/${rides.size}/$walkSeconds"
+
+@Composable
+private fun FarFromTimeNotice(found: PlanResult.Found, state: PlanState) {
+    val formats = LocalFormats.current
+    val nearest = found.journeys.first().departure
+    val (title, text) = when (state.constraint) {
+        TimeConstraint.ARRIVE_BY -> R.string.far_before to R.string.far_before_text
+        TimeConstraint.DEPART_AFTER -> R.string.far_after to R.string.far_after_text
+    }
+    Notice(
+        stringResource(title, formats.time(state.time)),
+        text = stringResource(text, formats.time(nearest), formats.date(state.schedule.time.dateOf(nearest))),
+    )
+}
 
 @Composable
 private fun EndsPanel(state: PlanState, viewModel: PlanViewModel, onChoose: (End) -> Unit) {
@@ -178,11 +204,12 @@ private fun WhenControls(state: PlanState, viewModel: PlanViewModel) {
 }
 
 @Composable
-private fun NotFoundNotice(outcome: PlanOutcome.NotFound, state: PlanState, viewModel: PlanViewModel) {
+private fun NotFoundNotice(result: PlanResult.NotFound, state: PlanState, viewModel: PlanViewModel) {
     val formats = LocalFormats.current
     val time = formats.time(state.time)
     val date = formats.date(state.date)
-    val (title, text) = when (val reason = outcome.reason) {
+    fun dateOf(instant: Instant) = formats.date(state.schedule.time.dateOf(instant))
+    val (title, text) = when (val reason = result.reason) {
         NoJourneyReason.SamePlace -> stringResource(R.string.same_place) to stringResource(R.string.same_place_text)
         NoJourneyReason.NoServiceThatDay ->
             stringResource(R.string.no_service_that_day, date) to stringResource(R.string.no_service_that_day_text)
@@ -190,16 +217,27 @@ private fun NotFoundNotice(outcome: PlanOutcome.NotFound, state: PlanState, view
             R.string.outside_schedule_text, formats.fullDate(reason.firstDate), formats.fullDate(reason.lastDate),
         )
         is NoJourneyReason.DeadlineTooEarly -> stringResource(R.string.deadline_too_early, time) to
-            stringResource(R.string.deadline_too_early_text, formats.time(reason.earliestArrival), date)
-        NoJourneyReason.NoConnection -> when (state.constraint) {
-            TimeConstraint.ARRIVE_BY -> stringResource(R.string.no_connection_by, time, date)
-            TimeConstraint.DEPART_AFTER -> stringResource(R.string.no_connection_after, time, date)
-        } to stringResource(R.string.no_connection_text)
+            stringResource(
+                R.string.deadline_too_early_text, formats.time(reason.earliestArrival), dateOf(reason.earliestArrival),
+            )
+        is NoJourneyReason.LastTripLeft -> {
+            val last = formats.time(reason.departure)
+            when {
+                state.constraint == TimeConstraint.ARRIVE_BY ->
+                    stringResource(R.string.last_trip_left) to stringResource(R.string.last_trip_by_text, time, date, last)
+                reason.departure >= state.requested ->
+                    stringResource(R.string.last_trip_left) to stringResource(R.string.last_trip_text, last)
+                else ->
+                    stringResource(R.string.nothing_after, time, date) to stringResource(R.string.last_trip_text, last)
+            }
+        }
+        NoJourneyReason.NoConnection ->
+            stringResource(R.string.no_connection, date) to stringResource(R.string.no_connection_text)
     }
-    val next = outcome.nextDate
+    val next = result.nextDate
     Notice(
         title = title,
-        text = if (next == null && outcome.reason != NoJourneyReason.SamePlace) {
+        text = if (next == null && result.reason != NoJourneyReason.SamePlace) {
             text + " " + stringResource(R.string.no_later_date)
         } else {
             text

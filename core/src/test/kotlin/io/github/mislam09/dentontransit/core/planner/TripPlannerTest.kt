@@ -78,23 +78,91 @@ class TripPlannerTest {
     }
 
     @Test
-    fun `earlier options continue from the earliest arrival shown`() {
-        val request = request("2027-01-13", "10:30")
-        val first = assertIs<PlanResult.Found>(planner.plan(request, Instant.EPOCH)).journeys
-        val second = planner.earlier(request, first, Instant.EPOCH)
-        val third = planner.earlier(request, second, Instant.EPOCH)
-        assertEquals(listOf("3", "2", "1"), (first + second + third).map { it.rides.single().trip.id })
-        assertEquals(emptyList(), planner.earlier(request, third, Instant.EPOCH))
+    fun `a trip long before the deadline is offered when it is the last one that day`() {
+        val near = assertIs<PlanResult.Found>(planner.plan(request("2027-01-13", "14:00"), Instant.EPOCH))
+        assertEquals(listOf("3") to false, trips(near) to near.farFromTime)
+        val far = assertIs<PlanResult.Found>(planner.plan(request("2027-01-13", "23:00"), Instant.EPOCH))
+        assertEquals(listOf("3") to true, trips(far) to far.farFromTime)
+        // At one in the morning the last trip was the evening before, and on a Tuesday after a holiday there is none.
+        val smallHours = assertIs<PlanResult.Found>(planner.plan(request("2027-01-14", "01:00"), Instant.EPOCH))
+        assertEquals(central("2027-01-13T10:00"), smallHours.journeys.single().departure)
+        assertEquals(
+            NoJourneyReason.DeadlineTooEarly(central("2027-01-19T08:20")),
+            failure(planner.plan(request("2027-01-19", "01:00"), Instant.EPOCH)).reason,
+        )
     }
 
     @Test
-    fun `later options continue from the latest departure shown`() {
+    fun `leaving long before the first trip offers that trip`() {
+        val far = assertIs<PlanResult.Found>(
+            planner.plan(request("2027-01-13", "04:00", TimeConstraint.DEPART_AFTER), Instant.EPOCH),
+        )
+        assertEquals(listOf("1") to true, trips(far) to far.farFromTime)
+    }
+
+    @Test
+    fun `when the last trip has left the answer says when, and offers the next date`() {
+        val now = central("2027-01-13T10:01")
+        val tonight = failure(planner.plan(request("2027-01-13", "23:00"), now))
+        assertEquals(NoJourneyReason.LastTripLeft(central("2027-01-13T10:00")), tonight.reason)
+        assertEquals(LocalDate.of(2027, 1, 14), tonight.nextDate)
+    }
+
+    @Test
+    fun `asking for more goes back to the first trip of the day and then stops`() {
+        val request = request("2027-01-13", "23:00")
+        val first = assertIs<PlanResult.Found>(planner.plan(request, Instant.EPOCH))
+        val all = planner.more(request, first, Instant.EPOCH)
+        assertEquals(listOf("3", "2", "1"), trips(all))
+        assertEquals(null, all.continueAt)
+
+        val now = central("2027-01-13T08:30")
+        val stillAhead = planner.more(request, assertIs<PlanResult.Found>(planner.plan(request, now)), now)
+        assertEquals(listOf("3", "2"), trips(stillAhead))
+    }
+
+    @Test
+    fun `asking for more after a time to leave goes on to the last trip of the day`() {
         val request = request("2027-01-13", "07:30", TimeConstraint.DEPART_AFTER)
-        val first = assertIs<PlanResult.Found>(planner.plan(request, Instant.EPOCH)).journeys
-        val second = planner.later(request, first, Instant.EPOCH)
-        val third = planner.later(request, second, Instant.EPOCH)
-        assertEquals(listOf("1", "2", "3"), (first + second + third).map { it.rides.single().trip.id })
-        assertEquals(emptyList(), planner.later(request, third, Instant.EPOCH))
+        val first = assertIs<PlanResult.Found>(planner.plan(request, Instant.EPOCH))
+        assertEquals(listOf("1"), trips(first))
+        val all = planner.more(request, first, Instant.EPOCH)
+        assertEquals(listOf("1", "2", "3"), trips(all))
+        assertEquals(null, all.continueAt)
+    }
+
+    @Test
+    fun `asking for more crosses a gap of many hours`() {
+        val sparse = Timetable(
+            feedOf(
+                listOf(stop("a"), stop("b", 5000.0)),
+                listOf(trip("early", call("a", "6:00"), call("b", "6:20")), trip("late", call("a", "14:00"), call("b", "14:20"))),
+            ),
+        )
+        fun all(time: String, constraint: TimeConstraint): List<String> {
+            val request = request("2027-01-13", time, constraint)
+                .copy(origin = sparse.place("a")!!, destination = sparse.place("b")!!)
+            val first = assertIs<PlanResult.Found>(TripPlanner(sparse).plan(request, Instant.EPOCH))
+            return trips(TripPlanner(sparse).more(request, first, Instant.EPOCH))
+        }
+        assertEquals(listOf("late", "early"), all("15:00", TimeConstraint.ARRIVE_BY))
+        assertEquals(listOf("early", "late"), all("05:00", TimeConstraint.DEPART_AFTER))
+    }
+
+    @Test
+    fun `a walk is offered once and not again for every second`() {
+        val nearby = Timetable(
+            feedOf(
+                listOf(stop("a"), stop("b", 300.0), stop("z", 9000.0)),
+                listOf(trip("t", call("a", "8:00"), call("z", "8:30"))),
+            ),
+        )
+        for (constraint in TimeConstraint.entries) {
+            val request = request("2027-01-13", "10:00", constraint)
+                .copy(origin = nearby.place("a")!!, destination = nearby.place("b")!!)
+            val found = assertIs<PlanResult.Found>(TripPlanner(nearby).plan(request, Instant.EPOCH))
+            assertEquals(1 to null, found.journeys.size to found.continueAt)
+        }
     }
 
     @Test
@@ -103,7 +171,8 @@ class TripPlannerTest {
             listOf("2"), trips(planner.plan(request("2027-01-13", "08:01", TimeConstraint.DEPART_AFTER), Instant.EPOCH)),
         )
         val tooLate = failure(planner.plan(request("2027-01-13", "10:01", TimeConstraint.DEPART_AFTER), Instant.EPOCH))
-        assertEquals(NoJourneyReason.NoConnection, tooLate.reason)
+        assertEquals(NoJourneyReason.LastTripLeft(central("2027-01-13T10:00")), tooLate.reason)
+        assertEquals(null, tooLate.nextDate)
     }
 
     @Test

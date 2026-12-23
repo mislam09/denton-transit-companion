@@ -8,9 +8,9 @@ import io.github.mislam09.dentontransit.SnapshotSource
 import io.github.mislam09.dentontransit.appContext
 import io.github.mislam09.dentontransit.central
 import io.github.mislam09.dentontransit.closeAfter
+import io.github.mislam09.dentontransit.core.planner.Journey
 import io.github.mislam09.dentontransit.core.planner.TimeConstraint
 import io.github.mislam09.dentontransit.inMemoryDatabase
-import io.github.mislam09.dentontransit.ui.plan.PlanOutcome
 import io.github.mislam09.dentontransit.ui.plan.PlanState
 import io.github.mislam09.dentontransit.ui.plan.PlanViewModel
 import kotlinx.coroutines.Dispatchers
@@ -21,8 +21,10 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.temporal.ChronoUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class PlanViewModelTest {
     private val clock = MovableClock(central("2026-12-23T13:03"))
@@ -46,13 +48,35 @@ class PlanViewModelTest {
         viewModel.setFrom("4216846")
         viewModel.setTo("839387")
 
-        val planned = await { it.outcome is PlanOutcome.Found }
+        val planned = await { it.found != null }
         assertEquals(LocalDate.of(2026, 12, 23), planned.date)
         assertEquals(LocalTime.of(13, 5), planned.time)
 
         viewModel.setConstraint(TimeConstraint.ARRIVE_BY)
         assertEquals(LocalTime.of(14, 30), await { it.constraint == TimeConstraint.ARRIVE_BY }.time)
     }
+
+    @Test
+    fun aLateDeadlineFindsTheLastTripAndMoreAddsTheOnesBefore() = runBlocking(Dispatchers.Main) {
+        clock.now = central("2027-01-16T09:00")
+        container.updater.update()
+        await { true }
+        viewModel.setFrom(stopNamed("NB Cardinal @ McKinney"))
+        viewModel.setTo(stopNamed("NCTC Campus"))
+        viewModel.setTime(LocalTime.of(23, 0))
+
+        val evening = await { it.time == LocalTime.of(23, 0) && it.found != null }.found!!
+        assertTrue(evening.farFromTime)
+        assertEquals(central("2027-01-16T18:19"), evening.journeys.first().departure.truncatedTo(ChronoUnit.MINUTES))
+
+        viewModel.showMore()
+        viewModel.showMore() // a second tap while the first is being answered
+        val more = await { it.found!!.journeys.size > evening.journeys.size }.found!!
+        assertEquals(more.journeys.sortedByDescending(Journey::departure), more.journeys)
+        assertEquals(evening.journeys.first(), more.journeys.first())
+    }
+
+    private fun stopNamed(name: String) = viewModel.state.value!!.schedule.stops.values.single { it.name == name }.id
 
     @Test
     fun aChosenTimeThatHasPassedMeansTomorrow() = runBlocking(Dispatchers.Main) {

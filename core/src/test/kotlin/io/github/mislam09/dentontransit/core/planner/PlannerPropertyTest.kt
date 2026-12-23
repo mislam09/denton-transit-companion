@@ -12,6 +12,8 @@ import io.github.mislam09.dentontransit.core.service
 import io.github.mislam09.dentontransit.core.stop
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -90,6 +92,54 @@ class PlannerPropertyTest {
             if (journeys.map(Journey::arrival).distinct().size > 1) withEasier++
         }
         assertTrue(withEasier > 60, "only $withEasier searches had an easier journey")
+    }
+
+    @Test
+    fun `asking for more shows every option there is at any time of the day`() {
+        val dayStart = MIDNIGHT.minus(Duration.ofDays(1))
+        var pages = 0
+        repeat(200) { seed ->
+            val random = Random(seed)
+            val timetable = Timetable(randomFeed(random), WalkingModel(maximumWalkSeconds = 420))
+            val (origin, destination) = timetable.platforms.shuffled(random).take(2).map { timetable.place(it.id)!! }
+            for (constraint in TimeConstraint.entries) {
+                val byDeadline = constraint == TimeConstraint.ARRIVE_BY
+                // Trips run between 23:00 and about 03:00, on both sides of either request.
+                val date = LocalDate.of(2027, 1, if (byDeadline) 14 else 13)
+                val request = PlanRequest(origin, destination, date, LocalTime.of(if (byDeadline) 2 else 22, 30), constraint)
+                val planner = TripPlanner(timetable)
+                var found = planner.plan(request, Instant.EPOCH) as? PlanResult.Found ?: continue
+                while (found.continueAt != null) {
+                    val more = planner.more(request, found, Instant.EPOCH)
+                    assertTrue(more.journeys.size > found.journeys.size, "seed $seed: nothing new after $found")
+                    found = more
+                    pages++
+                }
+
+                val shown = found.journeys.map(Journey::effort)
+                assertEquals(shown.distinct(), shown, "seed $seed: repeats an option")
+                val inOrder = found.journeys.zipWithNext().all { (first, second) ->
+                    if (byDeadline) first.departure >= second.departure else first.arrival <= second.arrival
+                }
+                assertTrue(inOrder, "seed $seed, $constraint: out of order")
+                val walk = found.journeys.firstOrNull { it.rides.isEmpty() }
+                val asked = date.atTime(request.time).atZone(timetable.time.zone).toInstant()
+                for (minutes in 0L..240) {
+                    val options = if (byDeadline) {
+                        val at = asked.minusSeconds(minutes * 60)
+                        val from = maxOf(at.minus(TripPlanner.SEARCH_SPAN), dayStart)
+                        dropMinorAlternatives(ArriveByPlanner(timetable).plan(origin, destination, at, from))
+                    } else {
+                        val at = asked.plusSeconds(minutes * 60)
+                        LeaveAfterPlanner(ArriveByPlanner(timetable)).plan(origin, destination, at, at.plusSeconds(14_400))
+                    }
+                    val missed = options.filter { it.rides.isNotEmpty() && it.effort !in shown }
+                        .filter { walk == null || it.isEasierThan(walk) }
+                    assertEquals(emptyList(), missed.map { it.score() }, "seed $seed, $constraint, $minutes minutes on")
+                }
+            }
+        }
+        assertTrue(pages > 100, "only $pages further pages")
     }
 
     private fun randomFeed(random: Random): GtfsFeed {

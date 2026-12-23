@@ -5,8 +5,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.mislam09.dentontransit.AppContainer
 import io.github.mislam09.dentontransit.core.gtfs.Stop
-import io.github.mislam09.dentontransit.core.planner.Journey
-import io.github.mislam09.dentontransit.core.planner.NoJourneyReason
 import io.github.mislam09.dentontransit.core.planner.PlanRequest
 import io.github.mislam09.dentontransit.core.planner.PlanResult
 import io.github.mislam09.dentontransit.core.planner.TimeConstraint
@@ -39,7 +37,9 @@ data class PlanState(
     val constraint: TimeConstraint,
     val outcome: PlanOutcome,
 ) {
-    val deadline: Instant get() = date.atTime(time).atZone(schedule.time.zone).toInstant()
+    val found: PlanResult.Found? get() = (outcome as? PlanOutcome.Answer)?.result as? PlanResult.Found
+    /** The deadline, or the time to leave after. */
+    val requested: Instant get() = date.atTime(time).atZone(schedule.time.zone).toInstant()
 }
 
 sealed interface PlanOutcome {
@@ -48,9 +48,7 @@ sealed interface PlanOutcome {
 
     data object Searching : PlanOutcome
 
-    data class Found(val journeys: List<Journey>, val mayHaveMore: Boolean) : PlanOutcome
-
-    data class NotFound(val reason: NoJourneyReason, val nextDate: LocalDate?) : PlanOutcome
+    data class Answer(val result: PlanResult) : PlanOutcome
 }
 
 /** The choices live in [saved], so they survive the process being killed in the background. */
@@ -81,7 +79,7 @@ class PlanViewModel(private val container: AppContainer, private val saved: Save
     /** Plans again if a trip on screen has left since, as when the user comes back to the app later. */
     fun dropDeparted() {
         val current = mutableState.value ?: return
-        val found = current.outcome as? PlanOutcome.Found ?: return
+        val found = current.found ?: return
         val now = container.clock.instant()
         if (found.journeys.any { it.departure < now }) refresh(current.schedule)
     }
@@ -89,22 +87,14 @@ class PlanViewModel(private val container: AppContainer, private val saved: Save
     /** Adds the options before the ones shown, or after them when leaving after a time. */
     fun showMore() {
         val current = mutableState.value ?: return
-        val found = current.outcome as? PlanOutcome.Found ?: return
-        val job = search
+        if (search?.isActive == true) return
         search = viewModelScope.launch {
-            job?.join()
             val more = withContext(Dispatchers.Default) {
-                val request = requestFor(current) ?: return@withContext emptyList()
-                val planner = TripPlanner(current.schedule.timetable())
-                val now = container.clock.instant()
-                when (request.constraint) {
-                    TimeConstraint.ARRIVE_BY -> planner.earlier(request, found.journeys, now)
-                    TimeConstraint.DEPART_AFTER -> planner.later(request, found.journeys, now)
-                }
-            }
-            mutableState.update {
-                it?.copy(outcome = PlanOutcome.Found(found.journeys + more, mayHaveMore = more.isNotEmpty()))
-            }
+                val found = current.found ?: return@withContext null
+                val request = requestFor(current) ?: return@withContext null
+                TripPlanner(current.schedule.timetable()).more(request, found, container.clock.instant())
+            } ?: return@launch
+            mutableState.update { it?.copy(outcome = PlanOutcome.Answer(more)) }
         }
     }
 
@@ -152,17 +142,14 @@ class PlanViewModel(private val container: AppContainer, private val saved: Save
         search = viewModelScope.launch {
             val outcome = withContext(Dispatchers.Default) { plan(next) }
             mutableState.update { it?.copy(outcome = outcome) }
-            if (outcome is PlanOutcome.Found) remember(next.from, next.to, next)
+            if (mutableState.value?.found != null) viewModelScope.launch { remember(next.from, next.to, next) }
         }
     }
 
     private suspend fun plan(state: PlanState): PlanOutcome {
         val request = requestFor(state) ?: return PlanOutcome.Incomplete
         val planner = TripPlanner(state.schedule.timetable())
-        return when (val result = planner.plan(request, container.clock.instant())) {
-            is PlanResult.Found -> PlanOutcome.Found(result.journeys, mayHaveMore = true)
-            is PlanResult.NotFound -> PlanOutcome.NotFound(result.reason, result.nextDate)
-        }
+        return PlanOutcome.Answer(planner.plan(request, container.clock.instant()))
     }
 
     private suspend fun requestFor(state: PlanState): PlanRequest? {

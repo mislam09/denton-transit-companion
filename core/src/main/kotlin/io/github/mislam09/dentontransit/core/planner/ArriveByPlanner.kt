@@ -17,13 +17,13 @@ class ArriveByPlanner(private val timetable: Timetable, private val maximumRides
      */
     fun plan(origin: Place, destination: Place, deadline: Instant, earliestDeparture: Instant): List<Journey> {
         var found = search(origin, destination, deadline, earliestDeparture)
-        val soonest = found.associateByTo(HashMap(), ::effortOf)
+        val soonest = found.associateByTo(HashMap(), Journey::effort)
         // The search stops at any journey that meets the deadline, so move the deadline forward until none is left.
         while (found.isNotEmpty()) {
             found = search(origin, destination, found.maxOf(Journey::arrival).minusSeconds(1), earliestDeparture)
-                .filter { effortOf(it) in soonest }
+                .filter { it.effort in soonest }
             for (journey in found) {
-                soonest.merge(effortOf(journey), journey) { known, other -> if (other.arrival < known.arrival) other else known }
+                soonest.merge(journey.effort, journey) { known, other -> if (other.arrival < known.arrival) other else known }
             }
         }
         return soonest.values.sortedByDescending(Journey::departure)
@@ -40,8 +40,6 @@ class ArriveByPlanner(private val timetable: Timetable, private val maximumRides
         val search = Search(origin, destination, deadline.epochSecond, earliestDeparture.epochSecond)
         return search.run().map(search::toJourney)
     }
-
-    private fun effortOf(journey: Journey) = Triple(journey.departure, journey.rides.size, journey.walkSeconds)
 
     private interface Label {
         val time: Long

@@ -103,6 +103,22 @@ class TransitAppTest {
     }
 
     @Test
+    fun afterTheLastTripThePlanSaysWhenItLeft() {
+        open(at = "2027-01-16T18:30")
+        waitFor("Saved stops")
+        compose.onNodeWithText("Plan").performClick()
+        tap("Choose a stop")
+        compose.onNode(hasSetTextAction()).performTextInput("cardinal")
+        tap("NB Cardinal @ McKinney")
+        tap("Choose a stop")
+        compose.onNode(hasSetTextAction()).performTextInput("nctc")
+        tap("NCTC Campus")
+        waitFor("The last trip has left")
+        waitFor("left at 6:19 PM")
+        compose.onNodeWithText("Try Mon, Jan 18").assertIsDisplayed()
+    }
+
+    @Test
     fun aStopFoundBySearchCanBeSavedToHome() {
         open(at = "2027-01-13T08:05")
         tap("Search")

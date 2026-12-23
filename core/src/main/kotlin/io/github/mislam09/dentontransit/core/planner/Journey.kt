@@ -42,6 +42,11 @@ data class Journey(val legs: List<Leg>) {
         get() = legs.filterIsInstance<WalkLeg>().sumOf { Duration.between(it.departure, it.arrival).seconds.toInt() }
 }
 
+/** What makes one journey better than another. The planner offers at most one for each. */
+internal data class Effort(val departure: Instant, val rides: Int, val walkSeconds: Int)
+
+internal val Journey.effort: Effort get() = Effort(departure, rides.size, walkSeconds)
+
 private const val WORTHWHILE_WALK_SAVING_SECONDS = 180
 
 /** Whether this saves a ride or at least three minutes of walking. A smaller difference is not worth a mention. */

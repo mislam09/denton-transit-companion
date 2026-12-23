@@ -11,14 +11,21 @@ import java.time.Instant
 class LeaveAfterPlanner(private val planner: ArriveByPlanner) {
     /**
      * The earliest arrival, then each easier journey that arrives soon after it. Without those, a trip with a change
-     * and a walk would hide the direct bus that arrives a minute later.
+     * and a walk would hide the direct bus that arrives a minute later. With a [walk] that the rider knows of, only
+     * journeys that are easier than it count.
      */
-    fun plan(origin: Place, destination: Place, from: Instant, until: Instant): List<Journey> {
+    fun plan(
+        origin: Place,
+        destination: Place,
+        from: Instant,
+        until: Instant,
+        walk: Journey? = null,
+    ): List<Journey> {
         val kept = ArrayList<Journey>()
         var limit = until
         while (true) {
             fun suitable(deadline: Instant) = planner.search(origin, destination, deadline, from)
-                .filter { journey -> kept.all(journey::isEasierThan) }
+                .filter { journey -> (kept + listOfNotNull(walk)).all(journey::isEasierThan) }
             val arrival = earliest(from, limit) { suitable(it).minOfOrNull(Journey::arrival) } ?: return kept
             kept += dropMinorAlternatives(suitable(arrival))
             limit = minOf(until, kept.first().arrival.plus(WORTH_ARRIVING_LATER))

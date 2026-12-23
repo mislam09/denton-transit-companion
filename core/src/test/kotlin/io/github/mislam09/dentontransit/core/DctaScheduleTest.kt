@@ -24,6 +24,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.temporal.ChronoUnit
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -132,6 +133,38 @@ class DctaScheduleTest {
             listOf(listOf("R7", "R6") to central("2026-12-23T13:38"), listOf("DP141") to central("2026-12-23T13:39")),
             journeys.map { journey -> journey.rides.map { code(it.trip.routeId) } to journey.arrival },
         )
+    }
+
+    private fun named(name: String) = timetable.place(feed.stops.single { it.name == name }.id)!!
+
+    private fun times(journeys: List<Journey>) = journeys.map { journey ->
+        listOf(journey.departure, journey.arrival)
+            .joinToString("-") { it.atZone(timetable.time.zone).truncatedTo(ChronoUnit.MINUTES).toLocalTime().toString() }
+    }
+
+    @Test
+    fun `an evening deadline finds the last trip on a Saturday, hours before`() {
+        val request = PlanRequest(
+            named("NB Cardinal @ McKinney"), named("NCTC Campus"), LocalDate.of(2027, 1, 16), LocalTime.of(23, 0),
+        )
+        val planner = TripPlanner(timetable)
+        val result = assertIs<PlanResult.Found>(planner.plan(request, central("2027-01-16T16:40")))
+        assertEquals("18:19-18:39" to true, times(result.journeys).first() to result.farFromTime)
+        val gone = assertIs<PlanResult.NotFound>(planner.plan(request, central("2027-01-16T18:30")))
+        val left = assertIs<NoJourneyReason.LastTripLeft>(gone.reason).departure
+        assertEquals(result.journeys.first().departure, left)
+    }
+
+    @Test
+    fun `asking for earlier trips leaves none out`() {
+        val request = PlanRequest(
+            named("EB Hickory @ Ave H"), named("WB Oak @ Oakland"), LocalDate.of(2027, 1, 13), LocalTime.of(15, 0),
+        )
+        val planner = TripPlanner(timetable)
+        val first = assertIs<PlanResult.Found>(planner.plan(request, Instant.EPOCH))
+        val more = planner.more(request, planner.more(request, first, Instant.EPOCH), Instant.EPOCH)
+        val direct = times(more.journeys.filter { it.transfers == 0 && it.walkSeconds < 360 })
+        assertEquals(listOf("14:42-14:56", "14:22-14:36", "14:03-14:19", "13:44-13:58"), direct.take(4))
     }
 
     @Test
