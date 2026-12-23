@@ -3,8 +3,10 @@ package io.github.mislam09.dentontransit.ui
 import android.net.Uri
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -136,7 +138,9 @@ private fun Main(container: AppContainer, schedule: Schedule) {
         bottomBar = { Tabs(controller, navigator) },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { padding ->
-        Column(Modifier.padding(padding).consumeWindowInsets(WindowInsets.navigationBars)) {
+        // The tabs cover the bottom inset only. In landscape the system buttons can be at the side.
+        val covered = WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)
+        Column(Modifier.padding(padding).consumeWindowInsets(covered)) {
             NavHost(controller, startDestination = HOME) { screens(container, schedule, navigator) }
         }
     }
