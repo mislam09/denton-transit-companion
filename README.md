@@ -55,11 +55,16 @@ cd denton-transit-companion
 
 **Import.** The app asks DCTA's server for the feed with the `ETag` of the copy it has, so an unchanged schedule is not
 downloaded again. It checks at most every 12 hours, when the app is open. A new feed is checked first. It is rejected if
-any row of its calendar cannot be read or if more than 1% of the trips it mentions are unusable, for instance because
-their route, service or stops are missing. Then it replaces the old one in a single Room transaction. If the download,
-the check or the write fails, the old schedule stays in use. A schedule that DCTA publishes before it starts is kept on
-the phone and takes over on its first day, with or without a connection. Saved stops, routes and recent trips are kept
-separately. They survive an update even if DCTA removes the stop, and follow it by name if its id changes.
+
+- a row of its calendar cannot be read or ends before it starts,
+- more than 1% of the trips it mentions are unusable, for instance because their route or a stop is missing or their
+  service has no date to run on, or
+- a route or service that its trips belong to has no usable trip left.
+
+Then it replaces the old one in a single Room transaction. If the download, the check or the write fails, the old
+schedule stays in use. A schedule that DCTA publishes before it starts is kept on the phone and takes over on its first
+day, with or without a connection. Saved stops, routes and recent trips are kept separately. They survive an update even
+if DCTA removes the stop, and follow it by name if its id changes.
 
 **Service days.** Times past 24:00:00 belong to the previous service day, so just after midnight the app also looks at
 yesterday's trips. Times count from noon minus 12 hours in DCTA's time zone, as GTFS defines them, which keeps the
@@ -81,11 +86,13 @@ headsign beside it.
 ## Limits
 
 - No live data. The app cannot tell whether a bus is late, full or cancelled.
+- The checks on a new schedule find damage, not plausible mistakes. A wrong date or time that is possible is shown as
+  DCTA published it.
 - Most DCTA stops are not timepoints, which means that the bus is not held to the listed time. The app marks these
   times "approx."
 - The feed has no transfer times or walking paths. Walks are estimated from straight-line distance, stretched by 30% and
-  walked at 1.2 m/s, up to 10 minutes each. Each change allows 2 minutes plus the walk. If DCTA adds
-  `transfers.txt`, its rules for stops and stations take priority.
+  walked at 1.2 m/s, up to 10 minutes each. An arrival on foot is rounded up to the minute. Each change allows 2 minutes
+  plus the walk. If DCTA adds `transfers.txt`, its rules for stops and stations take priority.
 - When DCTA publishes a schedule in advance, trips from its first day on can be planned only once it has taken over.
 - DCTA's feed has no GoZone on-demand service, so the app does not either.
 - Campus trips depend on stops named "UNT Transfer" and "Discovery Park". If DCTA renames them, that card says so and
@@ -114,10 +121,10 @@ headsign beside it.
 
 | Step | Median | 95th percentile |
 | --- | --- | --- |
-| Read and validate the feed | 23.0 ms | 28.3 ms |
-| Build the planner's timetable | 2.1 ms | 2.7 ms |
-| Plan "arrive by", 2,000 random trips | 1.11 ms | 3.33 ms |
-| Plan "leave after", 2,000 random trips | 2.93 ms | 10.26 ms |
+| Read and validate the feed | 18.8 ms | 26.2 ms |
+| Build the planner's timetable | 2.2 ms | 2.7 ms |
+| Plan "arrive by", 2,000 random trips | 0.88 ms | 2.69 ms |
+| Plan "leave after", 2,000 random trips | 2.25 ms | 7.64 ms |
 
 Each row is from the run with the middle median of three, on a machine that was busy with other work. A phone is slower
 than this. These figures compare changes to the code, not what a rider will see.
