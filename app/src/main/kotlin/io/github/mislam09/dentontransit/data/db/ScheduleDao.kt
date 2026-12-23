@@ -123,7 +123,28 @@ abstract class ScheduleDao {
         insertTrips(rows.trips)
         rows.stopTimes.chunked(INSERT_CHUNK).forEach { insertStopTimes(it) }
         insertInfo(rows.info)
+        relinkSavedStops()
+        relinkRouteUses()
     }
+
+    /** A new feed can give a stop another id. Follow it when exactly one stop still has the saved name. */
+    @Query(
+        """
+        UPDATE OR IGNORE saved_stops SET stopId = (SELECT id FROM stops WHERE stops.name = saved_stops.name)
+        WHERE stopId NOT IN (SELECT id FROM stops)
+            AND (SELECT COUNT(*) FROM stops WHERE stops.name = saved_stops.name) = 1
+        """,
+    )
+    protected abstract suspend fun relinkSavedStops()
+
+    @Query(
+        """
+        UPDATE OR IGNORE route_uses SET routeId = (SELECT id FROM routes WHERE routes.code = route_uses.name)
+        WHERE routeId NOT IN (SELECT id FROM routes)
+            AND (SELECT COUNT(*) FROM routes WHERE routes.code = route_uses.name) = 1
+        """,
+    )
+    protected abstract suspend fun relinkRouteUses()
 
     @Insert protected abstract suspend fun insertInfo(info: ScheduleInfoEntity)
     @Insert protected abstract suspend fun insertStops(stops: List<StopEntity>)

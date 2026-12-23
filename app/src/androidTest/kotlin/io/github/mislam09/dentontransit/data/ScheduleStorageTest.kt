@@ -147,6 +147,33 @@ class ScheduleStorageTest {
     }
 
     @Test
+    fun savedStopsAndRoutesFollowANewIdWithTheSameName() = runBlocking {
+        val saved = database.savedDao()
+        import(smallFeed())
+        saved.saveStop(SavedStopEntity("a", "Stop a", savedAt = 1))
+        saved.saveStop(SavedStopEntity("b", "Stop b", savedAt = 2))
+        saved.countRouteOpen("r", "R", at = 1)
+        fun renumber(id: String) = "new-$id"
+        val feed = smallFeed()
+        import(
+            feed.copy(
+                // Two stops now share the name "Stop b", so there is no telling which one was saved.
+                stops = feed.stops.map { it.copy(id = renumber(it.id), name = if (it.id == "c") "Stop b" else it.name) },
+                routes = feed.routes.map { it.copy(id = renumber(it.id)) },
+                trips = feed.trips.map { trip ->
+                    trip.copy(
+                        routeId = renumber(trip.routeId),
+                        stopTimes = trip.stopTimes.map { it.copy(stopId = renumber(it.stopId)) },
+                    )
+                },
+                transfers = emptyList(),
+            ),
+        )
+        assertEquals(listOf("new-a", "b"), saved.observeStops().first().map { it.stopId })
+        assertEquals(listOf("new-r"), saved.observeRoutes().first().map { it.routeId })
+    }
+
+    @Test
     fun departureQueriesUseIndexes() {
         val query = """
             EXPLAIN QUERY PLAN SELECT stop_times.departure
