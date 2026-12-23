@@ -12,8 +12,12 @@ import io.github.mislam09.dentontransit.data.Schedule
 import io.github.mislam09.dentontransit.data.ScheduleRepository
 import io.github.mislam09.dentontransit.data.ScheduleState
 import io.github.mislam09.dentontransit.data.db.TransitDatabase
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.time.Clock
 import java.time.Instant
@@ -32,6 +36,12 @@ val appContext: Context get() = InstrumentationRegistry.getInstrumentation().tar
 
 fun inMemoryDatabase(): TransitDatabase =
     Room.inMemoryDatabaseBuilder(appContext, TransitDatabase::class.java).build()
+
+/** Stops the work in [scope] before closing. A query that is still running on a closed database ends the process. */
+fun TransitDatabase.closeAfter(scope: CoroutineScope) {
+    runBlocking { scope.coroutineContext.job.cancelAndJoin() }
+    close()
+}
 
 /** Serves the published DCTA schedule of 17 December 2026 without the network. */
 class SnapshotSource : FeedSource {

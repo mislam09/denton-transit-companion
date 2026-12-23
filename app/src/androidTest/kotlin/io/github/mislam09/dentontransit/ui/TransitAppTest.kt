@@ -41,10 +41,10 @@ class TransitAppTest {
 
     private var container: AppContainer? = null
 
+    /** The screens are still showing here and may query, so the in-memory database is left to the end of the process. */
     @After
-    fun close() {
+    fun stopBackgroundWork() {
         container?.scope?.cancel()
-        container?.database?.close()
     }
 
     private fun open(

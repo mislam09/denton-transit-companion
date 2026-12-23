@@ -1,6 +1,7 @@
 package io.github.mislam09.dentontransit.data
 
 import io.github.mislam09.dentontransit.central
+import io.github.mislam09.dentontransit.closeAfter
 import io.github.mislam09.dentontransit.core.gtfs.BoardingRule
 import io.github.mislam09.dentontransit.core.gtfs.FeedInfo
 import io.github.mislam09.dentontransit.core.gtfs.GtfsFeed
@@ -22,7 +23,6 @@ import io.github.mislam09.dentontransit.ready
 import io.github.mislam09.dentontransit.snapshotFeed
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -42,10 +42,7 @@ class ScheduleStorageTest {
     private val repository = ScheduleRepository(database, scope)
 
     @After
-    fun close() {
-        scope.cancel()
-        database.close()
-    }
+    fun close() = database.closeAfter(scope)
 
     private suspend fun import(feed: GtfsFeed, at: Instant = central("2026-12-23T12:00")) =
         dao.replaceSchedule(feed.toRows(FeedValidators("\"1\"", null), at))

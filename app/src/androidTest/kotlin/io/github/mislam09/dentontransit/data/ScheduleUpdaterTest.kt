@@ -3,10 +3,10 @@ package io.github.mislam09.dentontransit.data
 import io.github.mislam09.dentontransit.SnapshotSource
 import io.github.mislam09.dentontransit.appContext
 import io.github.mislam09.dentontransit.central
+import io.github.mislam09.dentontransit.closeAfter
 import io.github.mislam09.dentontransit.inMemoryDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -47,8 +47,7 @@ class ScheduleUpdaterTest {
 
     @After
     fun close() {
-        scope.cancel()
-        database.close()
+        database.closeAfter(scope)
         folder.deleteRecursively()
     }
 
