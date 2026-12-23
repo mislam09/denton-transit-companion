@@ -13,10 +13,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.mislam09.dentontransit.R
 import io.github.mislam09.dentontransit.data.Departure
+import io.github.mislam09.dentontransit.data.db.RouteEntity
 import java.time.Instant
 
 @Composable
@@ -40,25 +42,39 @@ fun DepartureRow(departure: Departure, showBay: Boolean, onClick: () -> Unit) {
         departure.headsign?.takeIf { it != departure.destination }?.let { stringResource(R.string.sign, it) },
         stringResource(R.string.pickup_by_arrangement).takeIf { departure.byArrangement },
     )
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ScheduledTime(departure.time, departure.approximate)
-        RouteBadge(departure.route)
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.towards, departure.destination), style = MaterialTheme.typography.bodyLarge)
-            if (details.isNotEmpty()) {
-                Text(
-                    details.joinToString(" \u00b7 "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+    TimedRow(departure.time, departure.approximate, departure.route, onClick) {
+        Text(stringResource(R.string.towards, departure.destination), style = MaterialTheme.typography.bodyLarge)
+        if (details.isNotEmpty()) {
+            Text(
+                details.joinToString(" \u00b7 "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
+    }
+}
+
+/** A time and route with a description beside them, or below them when the user's text size leaves too little room. */
+@Composable
+fun TimedRow(
+    time: Instant,
+    approximate: Boolean,
+    route: RouteEntity,
+    onClick: () -> Unit,
+    description: @Composable () -> Unit,
+) {
+    val stacked = LocalDensity.current.fontScale > LARGE_TEXT_SCALE
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            ScheduledTime(time, approximate)
+            RouteBadge(route)
+            if (!stacked) Column(Modifier.weight(1f)) { description() }
+        }
+        if (stacked) description()
     }
 }
 
 @Composable
 fun ListDivider() = HorizontalDivider(Modifier.padding(start = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+
+private const val LARGE_TEXT_SCALE = 1.4f

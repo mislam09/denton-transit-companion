@@ -156,7 +156,7 @@ private fun WhenControls(state: PlanState, viewModel: PlanViewModel) {
                 ) { Text(stringResource(label)) }
             }
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             TimeButton(state.time, viewModel::setTime)
             DateButton(state.date, state.today, calendar.firstDate..calendar.lastDate, viewModel::setDate)
         }

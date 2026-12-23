@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -106,7 +107,14 @@ private fun Summary(journey: Journey, schedule: Schedule, deadline: Instant?, mo
 @Composable
 private fun Steps(journey: Journey, schedule: Schedule, onOpenRide: (RideLeg) -> Unit) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        for (leg in journey.legs) {
+        journey.legs.forEachIndexed { index, leg ->
+            val previousRide = journey.legs.take(index).filterIsInstance<RideLeg>().lastOrNull()
+            if (leg is RideLeg && previousRide != null) {
+                ChangeNote(
+                    available = Duration.between(previousRide.arrival, leg.departure),
+                    spare = Duration.between(journey.legs[index - 1].arrival, leg.departure),
+                )
+            }
             when (leg) {
                 is WalkLeg -> Step(leg.departure, approximate = true) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -121,6 +129,22 @@ private fun Steps(journey: Journey, schedule: Schedule, onOpenRide: (RideLeg) ->
                 is RideLeg -> RideSteps(leg, schedule, onOpenRide)
             }
         }
+    }
+}
+
+/** [available] is the time between two rides and [spare] the part of it that is not spent walking. */
+@Composable
+private fun ChangeNote(available: Duration, spare: Duration) {
+    val tight = spare < TIGHT_CHANGE
+    val text = stringResource(if (tight) R.string.tight_change else R.string.change_time, durationText(available))
+    if (tight) {
+        Surface(
+            shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.tertiaryContainer,
+            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+        ) { Text(text, Modifier.padding(horizontal = 12.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium) }
+    } else {
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -163,3 +187,5 @@ private fun Step(time: Instant, approximate: Boolean, content: @Composable () ->
         Column(Modifier.weight(1f)) { content() }
     }
 }
+
+private val TIGHT_CHANGE = Duration.ofMinutes(5)

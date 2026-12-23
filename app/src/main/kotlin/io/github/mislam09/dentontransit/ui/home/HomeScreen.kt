@@ -1,13 +1,11 @@
 package io.github.mislam09.dentontransit.ui.home
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -37,11 +35,11 @@ import io.github.mislam09.dentontransit.ui.common.LocalFormats
 import io.github.mislam09.dentontransit.ui.common.Notice
 import io.github.mislam09.dentontransit.ui.common.Panel
 import io.github.mislam09.dentontransit.ui.common.RouteBadge
-import io.github.mislam09.dentontransit.ui.common.ScheduledTime
 import io.github.mislam09.dentontransit.ui.common.Screen
 import io.github.mislam09.dentontransit.ui.common.ScreenTitle
 import io.github.mislam09.dentontransit.ui.common.SectionHeader
 import io.github.mislam09.dentontransit.ui.common.TimeButton
+import io.github.mislam09.dentontransit.ui.common.TimedRow
 import io.github.mislam09.dentontransit.ui.common.routeTitle
 import java.time.LocalDate
 import java.time.LocalTime
@@ -147,6 +145,7 @@ private fun CampusCard(card: CampusCard, today: LocalDate, viewModel: HomeViewMo
                 FlowRow(
                     Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(stringResource(R.string.class_at), style = MaterialTheme.typography.bodyLarge)
@@ -172,18 +171,9 @@ private fun campusName(place: Place): String =
 
 @Composable
 private fun CampusRideRow(item: CampusRide, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ScheduledTime(item.ride.departure, item.ride.board.approximate)
-        RouteBadge(item.route)
+    TimedRow(item.ride.departure, item.ride.board.approximate, item.route, onClick) {
         Text(
-            stringResource(
-                R.string.campus_ride_detail, item.boardStop, LocalFormats.current.time(item.ride.arrival),
-            ),
-            Modifier.weight(1f),
+            stringResource(R.string.campus_ride_detail, item.boardStop, LocalFormats.current.time(item.ride.arrival)),
             style = MaterialTheme.typography.bodyMedium,
         )
     }

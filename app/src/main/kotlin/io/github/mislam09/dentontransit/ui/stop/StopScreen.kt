@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -75,9 +74,10 @@ private fun StopContent(
     LazyColumn(Modifier.padding(padding), contentPadding = PaddingValues(bottom = 16.dp)) {
         item {
             StopFacts(state)
-            Row(
+            FlowRow(
                 Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Button({ navigator.openPlan(from = state.stop.id) }) { Text(stringResource(R.string.plan_from_here)) }
                 OutlinedButton({ navigator.openPlan(to = state.stop.id) }) { Text(stringResource(R.string.plan_to_here)) }

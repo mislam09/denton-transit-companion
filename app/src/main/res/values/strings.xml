@@ -105,6 +105,8 @@
     <string name="walk_step">Walk about %1$s to %2$s</string>
     <string name="board_step">Board at %1$s</string>
     <string name="alight_step">Get off at %1$s</string>
+    <string name="change_time">%1$s to change</string>
+    <string name="tight_change">Only %1$s to change. If the first ride is late you may miss the next one.</string>
     <plurals name="stops_ridden">
         <item quantity="one">Ride %1$d stop, show all times</item>
         <item quantity="other">Ride %1$d stops, show all times</item>

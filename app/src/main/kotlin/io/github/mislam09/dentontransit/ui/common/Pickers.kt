@@ -1,8 +1,11 @@
 package io.github.mislam09.dentontransit.ui.common
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
@@ -22,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import io.github.mislam09.dentontransit.R
 import java.time.Instant
 import java.time.LocalDate
@@ -40,9 +44,7 @@ fun DateButton(
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     val formatted = LocalFormats.current.date(date)
-    OutlinedButton({ open = true }, modifier) {
-        Text(if (date == today) stringResource(R.string.today_date, formatted) else formatted)
-    }
+    PickerButton(if (date == today) stringResource(R.string.today_date, formatted) else formatted, modifier) { open = true }
     if (!open) return
     val state = rememberDatePickerState(
         initialSelectedDateMillis = date.takeIf { it in available }?.toUtcMillis(),
@@ -75,7 +77,7 @@ fun DateButton(
 fun TimeButton(time: LocalTime, onChange: (LocalTime) -> Unit, modifier: Modifier = Modifier) {
     var open by rememberSaveable { mutableStateOf(false) }
     val formats = LocalFormats.current
-    OutlinedButton({ open = true }, modifier) { Text(formats.time(time)) }
+    PickerButton(formats.time(time), modifier) { open = true }
     if (!open) return
     var mode by remember { mutableStateOf(TimePickerDisplayMode.Picker) }
     val state = rememberTimePickerState(time.hour, time.minute, formats.is24Hour)
@@ -104,6 +106,18 @@ fun TimeButton(time: LocalTime, onChange: (LocalTime) -> Unit, modifier: Modifie
     ) {
         if (mode == TimePickerDisplayMode.Picker) TimePicker(state) else TimeInput(state)
     }
+}
+
+/** Takes the color of the card it sits on, which is not always the screen's own background. */
+@Composable
+private fun PickerButton(text: String, modifier: Modifier, onClick: () -> Unit) {
+    val color = LocalContentColor.current
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier,
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = color),
+        border = BorderStroke(1.dp, color.copy(alpha = 0.6f)),
+    ) { Text(text) }
 }
 
 // Material's date picker works in UTC days.
