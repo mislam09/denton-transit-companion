@@ -6,7 +6,6 @@ import io.github.mislam09.dentontransit.core.gtfs.InvalidFeedException
 import io.github.mislam09.dentontransit.data.db.ScheduleDao
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,14 +42,12 @@ class ScheduleUpdater(
     private val mutableState = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val state: StateFlow<UpdateState> = mutableState.asStateFlow()
 
-    private var running: Job? = null
-
     /** Starts an update unless one is already running. */
     @Synchronized
     fun update() {
-        if (running?.isActive == true) return
+        if (mutableState.value is UpdateState.Checking || mutableState.value is UpdateState.Importing) return
         mutableState.value = UpdateState.Checking
-        running = scope.launch { mutableState.value = download() }
+        scope.launch { mutableState.value = download() }
     }
 
     /** Updates when there is no schedule yet, or when the last successful check was long enough ago. */

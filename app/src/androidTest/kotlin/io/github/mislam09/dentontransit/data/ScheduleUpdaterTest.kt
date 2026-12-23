@@ -8,6 +8,7 @@ import io.github.mislam09.dentontransit.inMemoryDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -67,6 +68,20 @@ class ScheduleUpdaterTest {
         val info = dao.info()!!
         assertEquals(central("2026-12-23T12:00").toEpochMilli(), info.importedAt)
         assertEquals(clock.millis(), info.checkedAt)
+    }
+
+    @Test
+    fun aRequestMadeTheMomentAnUpdateFailsIsNotLost() = runBlocking {
+        source = FeedSource { _, _ -> throw IOException("no route to host") }
+        // Unconfined, so that this runs inside the updater's own report of the failure, as a reconnect might.
+        val retry = launch(Dispatchers.Unconfined) {
+            updater.state.first { it is UpdateState.Failed }
+            source = SnapshotSource()
+            updater.update()
+        }
+        updater.update()
+        withTimeout(30_000) { updater.state.first { it == UpdateState.Done(changed = true) } }
+        retry.join()
     }
 
     @Test
