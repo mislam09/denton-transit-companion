@@ -20,7 +20,8 @@ Screenshots: Android 16 emulator, 23 December 2026, with the DCTA schedule publi
 - **Campus trips.** The home screen lists the next direct trips between UNT's main campus and Discovery Park in either
   direction. Set a class time and one tap plans the trip. On days without service it names the next date that has some.
 - **Arrive by a deadline.** Plan between any two stops for the latest departure that still gets you there, with
-  alternatives that need fewer transfers or less walking. "Leave after" works too.
+  alternatives that need fewer transfers or less walking. If that is long before the deadline, or the day's last trip has
+  already left, the app says so. "Leave after" works too.
 - **Departures.** Upcoming scheduled departures for a stop or a whole station, today or on any date in the schedule.
 - **Search** by stop name, cross street, stop number, route code or headsign.
 - **Saved stops and frequent routes** on the home screen, along with recent trips.
@@ -83,7 +84,7 @@ headsign beside it.
 - Most DCTA stops are not timepoints, which means that the bus is not held to the listed time. The app marks these
   times "approx."
 - The feed has no transfer times or walking paths. Walks are estimated from straight-line distance, stretched by 30% and
-  walked at 1.2 m/s, up to 10 minutes each. A change of bus allows 2 minutes plus the walk. If DCTA adds
+  walked at 1.2 m/s, up to 10 minutes each. Each change allows 2 minutes plus the walk. If DCTA adds
   `transfers.txt`, its rules for stops and stations take priority.
 - When DCTA publishes a schedule in advance, trips from its first day on can be planned only once it has taken over.
 - DCTA's feed has no GoZone on-demand service, so the app does not either.
@@ -99,12 +100,13 @@ headsign beside it.
 ```
 
 - The planner is compared with a brute-force search that shares none of its code except the walking estimate. This runs
-  on random networks with overtaking trips, midnight crossings and transfer rules (1,000 for "arrive by" and 2,000 for
-  "leave after"), and on up to 60 random searches of the real DCTA schedule, limited to two rides within 90 minutes.
+  on random networks with overtaking trips, midnight crossings and transfer rules for stops and stations (1,000 for
+  "arrive by" and 2,500 for "leave after"), and on up to 60 random searches of the real DCTA schedule, limited to two
+  rides within 90 minutes. Another 200 networks check that asking for more trips never skips one.
 - Schedule tests run on an unmodified copy of the feed DCTA published on 17 December 2026. The expected values were
-  read from its tables.
-- Device tests cover the import, failed updates, queries around midnight and the main user flows, on Android 8.0 and 16
-  in CI.
+  read from its tables. Damaged copies of it check that a feed that has lost service is rejected.
+- Device tests cover the import, failed updates, the change to a new schedule, an update from version 1.0.0's database,
+  queries around midnight and the main user flows, on Android 8.0 and 16 in CI.
 
 ### Performance
 
@@ -112,13 +114,13 @@ headsign beside it.
 
 | Step | Median | 95th percentile |
 | --- | --- | --- |
-| Read and validate the feed | 24.5 ms | 34.4 ms |
-| Build the planner's timetable | 3.2 ms | 4.5 ms |
-| Plan "arrive by", 2,000 random trips | 0.20 ms | 0.53 ms |
-| Plan "leave after", 2,000 random trips | 1.42 ms | 5.74 ms |
+| Read and validate the feed | 23.0 ms | 28.3 ms |
+| Build the planner's timetable | 2.1 ms | 2.7 ms |
+| Plan "arrive by", 2,000 random trips | 1.11 ms | 3.33 ms |
+| Plan "leave after", 2,000 random trips | 2.93 ms | 10.26 ms |
 
-This is the middle one of three runs, on a machine that was busy with other work, which mostly affects the 95th
-percentile. A phone is slower than this. These figures compare changes to the code, not what a rider will see.
+Each row is from the run with the middle median of three, on a machine that was busy with other work. A phone is slower
+than this. These figures compare changes to the code, not what a rider will see.
 
 ## Data and licenses
 
