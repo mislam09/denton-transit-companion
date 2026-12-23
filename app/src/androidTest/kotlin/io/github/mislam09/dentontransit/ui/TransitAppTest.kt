@@ -84,6 +84,7 @@ class TransitAppTest {
         // The 9:13 trip arrives at 9:33, too late for a 9:30 class.
         waitFor("8:59 AM \u2192 9:17 AM")
         compose.onNodeWithText("13 min to spare", substring = true).assertIsDisplayed()
+        compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Show earlier trips"))
         tap("Show earlier trips")
         waitFor("8:46 AM \u2192 9:06 AM")
     }
