@@ -1,12 +1,17 @@
 package io.github.mislam09.dentontransit.ui
 
+import android.os.Build
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.DarkMode
+import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -14,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.then
 import io.github.mislam09.dentontransit.AppContainer
 import io.github.mislam09.dentontransit.SnapshotSource
 import io.github.mislam09.dentontransit.appContext
@@ -41,11 +47,17 @@ class TransitAppTest {
         container?.database?.close()
     }
 
-    private fun open(at: String, source: FeedSource = SnapshotSource()) {
+    private fun open(
+        at: String,
+        display: DeviceConfigurationOverride = DeviceConfigurationOverride.DarkMode(false),
+        source: FeedSource = SnapshotSource(),
+    ) {
         val started = AppContainer(inMemoryDatabase(), source, appContext.cacheDir, clockAt(at))
         container = started
+        // Checks contrast, touch targets and labels on every screen the tests act on. Needs Android 14.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) compose.enableAccessibilityChecks()
         started.updater.update()
-        compose.setContent { TransitApp(started) }
+        compose.setContent { DeviceConfigurationOverride(display) { TransitApp(started) } }
     }
 
     private fun waitFor(text: String) = compose.waitUntilAtLeastOneExists(hasText(text, substring = true), TIMEOUT_MS)
@@ -113,6 +125,21 @@ class TransitAppTest {
         waitFor("Your stop")
         waitFor("Scheduled for Wed, Jan 13")
         compose.onNodeWithText("WB Oak @ Fry").assertIsDisplayed()
+    }
+
+    @Test
+    fun theMainFlowWorksInTheDarkWithLargeText() {
+        open(
+            at = "2027-01-13T08:05",
+            display = DeviceConfigurationOverride.DarkMode(true) then DeviceConfigurationOverride.FontScale(2f),
+        )
+        waitFor("Next scheduled direct trips today")
+        compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Plan for today"))
+        tap("Plan for today")
+        waitFor("8:59 AM \u2192 9:17 AM")
+        compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Show earlier trips"))
+        tap("Show earlier trips")
+        compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("8:46 AM \u2192 9:06 AM"))
     }
 
     @Test
