@@ -53,6 +53,10 @@ private const val WORTHWHILE_WALK_SAVING_SECONDS = 180
 internal fun Journey.isEasierThan(other: Journey): Boolean =
     rides.size < other.rides.size || other.walkSeconds - walkSeconds >= WORTHWHILE_WALK_SAVING_SECONDS
 
+/** Whether this uses the same vehicles as [other] and only trades a stop's ride for a short walk. */
+internal fun Journey.isVariantOf(other: Journey): Boolean =
+    rides.map { it.trip.id to it.serviceDate } == other.rides.map { it.trip.id to it.serviceDate } && !isEasierThan(other)
+
 /**
  * The exact Pareto set holds options that save a few steps by leaving much earlier. This keeps an option only if it is
  * easier than every later departure already kept.

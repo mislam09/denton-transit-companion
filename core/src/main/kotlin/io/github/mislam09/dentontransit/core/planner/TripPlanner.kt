@@ -152,14 +152,14 @@ class TripPlanner(private val timetable: Timetable) {
             }
         }
 
-        /** Searches from [from] on until there is a journey that is not among [shown]. */
+        /** Searches from [from] on until there is a journey that is not among [shown] in much the same form. */
         fun nextNew(from: Instant?, shown: List<Journey>): Step? {
             val known = shown.mapTo(HashSet(), Journey::effort)
             val walk = shown.firstOrNull { it.rides.isEmpty() }
             var at = from ?: return null
             while (true) {
                 val options = near(at, walk).ifEmpty { wholeDay(at, walk) }
-                val new = options.filter { it.effort !in known }
+                val new = options.filter { it.effort !in known && shown.none(it::isVariantOf) }
                 if (new.isNotEmpty()) return Step(at, options, new)
                 at = continuation(options) ?: return null
             }

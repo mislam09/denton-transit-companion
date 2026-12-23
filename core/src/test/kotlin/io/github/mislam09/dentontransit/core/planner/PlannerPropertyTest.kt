@@ -135,6 +135,7 @@ class PlannerPropertyTest {
                     }
                     val missed = options.filter { it.rides.isNotEmpty() && it.effort !in shown }
                         .filter { walk == null || it.isEasierThan(walk) }
+                        .filter { option -> found.journeys.none(option::isVariantOf) }
                     assertEquals(emptyList(), missed.map { it.score() }, "seed $seed, $constraint, $minutes minutes on")
                 }
             }

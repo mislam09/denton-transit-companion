@@ -150,6 +150,25 @@ class TripPlannerTest {
     }
 
     @Test
+    fun `getting off the same bus one stop early is not another trip`() {
+        val timetable = Timetable(
+            feedOf(
+                listOf(stop("a"), stop("before", 4900.0), stop("b", 5000.0)),
+                listOf(
+                    trip("1", call("a", "8:00"), call("before", "8:17"), call("b", "8:20")),
+                    trip("2", call("a", "9:00"), call("before", "9:17"), call("b", "9:20")),
+                ),
+            ),
+        )
+        for (constraint in TimeConstraint.entries) {
+            val request = request("2027-01-13", if (constraint == TimeConstraint.ARRIVE_BY) "10:00" else "07:30", constraint)
+                .copy(origin = timetable.place("a")!!, destination = timetable.place("b")!!)
+            val first = assertIs<PlanResult.Found>(TripPlanner(timetable).plan(request, Instant.EPOCH))
+            assertEquals(2, TripPlanner(timetable).more(request, first, Instant.EPOCH).journeys.size, "$constraint")
+        }
+    }
+
+    @Test
     fun `a walk is offered once and not again for every second`() {
         val nearby = Timetable(
             feedOf(

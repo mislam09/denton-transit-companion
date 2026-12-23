@@ -87,9 +87,9 @@
     <string name="outside_schedule_text">The downloaded schedule covers %1$s to %2$s.</string>
     <string name="deadline_too_early">Nothing arrives by %1$s</string>
     <string name="deadline_too_early_text">The earliest arrival is %1$s on %2$s.</string>
-    <string name="far_before">Nothing leaves in the four hours before %1$s</string>
+    <string name="far_before">No trip leaves in the four hours before %1$s</string>
     <string name="far_before_text">The last trip that arrives in time leaves at %1$s on %2$s.</string>
-    <string name="far_after">Nothing gets there in the four hours after %1$s</string>
+    <string name="far_after">No trip gets there in the four hours after %1$s</string>
     <string name="far_after_text">The next trip leaves at %1$s on %2$s.</string>
     <string name="last_trip_left">The last trip has left</string>
     <string name="last_trip_by_text">The last one that arrives by %1$s on %2$s left at %3$s.</string>
