@@ -83,6 +83,9 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
 
+    testImplementation(libs.kotlin.test.junit)
+    testImplementation(libs.coroutines.test)
+
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.runner)

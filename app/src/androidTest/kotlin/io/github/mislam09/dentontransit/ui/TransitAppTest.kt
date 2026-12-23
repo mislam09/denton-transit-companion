@@ -1,0 +1,142 @@
+package io.github.mislam09.dentontransit.ui
+
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
+import io.github.mislam09.dentontransit.AppContainer
+import io.github.mislam09.dentontransit.SnapshotSource
+import io.github.mislam09.dentontransit.appContext
+import io.github.mislam09.dentontransit.clockAt
+import io.github.mislam09.dentontransit.data.FeedSource
+import io.github.mislam09.dentontransit.inMemoryDatabase
+import kotlinx.coroutines.cancel
+import org.junit.After
+import org.junit.Rule
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.test.Test
+
+/** Uses the app as a rider would, on the published schedule and at fixed dates. */
+@OptIn(ExperimentalTestApi::class)
+class TransitAppTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private var container: AppContainer? = null
+
+    @After
+    fun close() {
+        container?.scope?.cancel()
+        container?.database?.close()
+    }
+
+    private fun open(at: String, source: FeedSource = SnapshotSource()) {
+        val started = AppContainer(inMemoryDatabase(), source, appContext.cacheDir, clockAt(at))
+        container = started
+        started.updater.update()
+        compose.setContent { TransitApp(started) }
+    }
+
+    private fun waitFor(text: String) = compose.waitUntilAtLeastOneExists(hasText(text, substring = true), TIMEOUT_MS)
+
+    private fun tap(text: String) {
+        waitFor(text)
+        compose.onAllNodes(hasText(text, substring = true)).onFirst().performClick()
+    }
+
+    @Test
+    fun homeShowsTheNextCampusTripsAndPlansForAClass() {
+        open(at = "2027-01-13T08:05")
+        waitFor("Next scheduled direct trips today")
+        compose.onNodeWithText("8:15 AM", substring = true).assertIsDisplayed()
+        tap("Plan for today")
+        // The 9:13 trip arrives at 9:33, too late for a 9:30 class.
+        waitFor("8:59 AM \u2192 9:17 AM")
+        compose.onNodeWithText("13 min to spare", substring = true).assertIsDisplayed()
+        tap("Show earlier trips")
+        waitFor("8:46 AM \u2192 9:06 AM")
+    }
+
+    @Test
+    fun aHolidaySaysSoAndOffersTheNextDateWithService() {
+        open(at = "2026-12-25T08:00")
+        waitFor("No more direct trips today. Next: Sat, Dec 26")
+        tap("Plan for Sat, Dec 26")
+        waitFor("9:07 AM \u2192 9:29 AM")
+        compose.onNodeWithContentDescription("Back").performClick()
+
+        compose.onNodeWithText("Plan").performClick()
+        tap("Choose a stop")
+        tap("UNT Transfer")
+        tap("Choose a stop")
+        tap("Discovery Park")
+        waitFor("No service on Fri, Dec 25")
+        tap("Try Sat, Dec 26")
+        waitFor("Direct")
+    }
+
+    @Test
+    fun aStopFoundBySearchCanBeSavedToHome() {
+        open(at = "2027-01-13T08:05")
+        tap("Search")
+        compose.onNode(hasSetTextAction()).performTextInput("downtown denton")
+        tap("DDTC")
+        waitFor("Scheduled departures")
+        compose.onNodeWithContentDescription("Save stop").performClick()
+        compose.waitUntilAtLeastOneExists(hasContentDescription("Remove saved stop"), TIMEOUT_MS)
+        tap("Home")
+        waitFor("Saved stops")
+        compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("DDTC"))
+        compose.onNodeWithText("DDTC").assertIsDisplayed()
+    }
+
+    @Test
+    fun aRouteShowsItsDirectionsAndATripItsStops() {
+        open(at = "2027-01-13T08:05")
+        tap("Search")
+        compose.onNode(hasSetTextAction()).performTextInput("dp141")
+        tap("Discovery Park \u2013 UNT Transfer")
+        tap("UNT Transfer to Discovery Park")
+        waitFor("Scheduled from Union 4")
+        tap("8:15 AM")
+        waitFor("Your stop")
+        waitFor("Scheduled for Wed, Jan 13")
+        compose.onNodeWithText("WB Oak @ Fry").assertIsDisplayed()
+    }
+
+    @Test
+    fun withoutANetworkTheFirstLaunchExplainsAndRetries() {
+        val online = AtomicBoolean(false)
+        val snapshot = SnapshotSource()
+        open(at = "2027-01-13T08:05") { known, destination ->
+            if (!online.get()) throw IOException("offline")
+            snapshot.fetch(known, destination)
+        }
+        waitFor("Check your internet connection")
+        online.set(true)
+        tap("Try again")
+        waitFor("Next scheduled direct trips today")
+    }
+
+    @Test
+    fun anExpiredScheduleIsNotPresentedAsCurrent() {
+        open(at = "2027-03-20T08:00")
+        waitFor("This schedule ended on Mar 7, 2027")
+        waitFor("No direct trips are left in this schedule.")
+    }
+
+    private companion object {
+        const val TIMEOUT_MS = 30_000L
+    }
+}
