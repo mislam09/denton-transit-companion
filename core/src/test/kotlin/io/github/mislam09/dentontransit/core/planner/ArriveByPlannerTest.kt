@@ -73,6 +73,22 @@ class ArriveByPlannerTest {
     }
 
     @Test
+    fun `of three rides the middle one is also the first that connects`() {
+        val feed = feedOf(
+            far + stop("d", 9000.0),
+            listOf(
+                trip("in", call("a", "8:00"), call("b", "8:10")),
+                trip("missed", call("b", "8:11"), call("c", "8:20")),
+                trip("next", call("b", "8:15"), call("c", "8:25")),
+                trip("last", call("b", "8:40"), call("c", "8:50")),
+                trip("out", call("c", "9:00"), call("d", "9:10")),
+            ),
+        )
+        // Every middle ride leads to the same arrival, but the last one leaves the least time for the final change.
+        assertEquals(listOf("in", "next", "out"), plan(feed, "2027-02-01T09:15", to = "d").single().trips())
+    }
+
+    @Test
     fun `a rider gets off a loop the first time it reaches the stop`() {
         val feed = feedOf(
             far + stop("x", 9000.0),
