@@ -19,3 +19,11 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test.junit)
 }
+
+tasks.register<JavaExec>("benchmark") {
+    description = "Times feed parsing and trip planning on the DCTA snapshot used by the tests."
+    group = "verification"
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass = "io.github.mislam09.dentontransit.core.PlannerBenchmarkKt"
+    maxHeapSize = "1g"
+}
