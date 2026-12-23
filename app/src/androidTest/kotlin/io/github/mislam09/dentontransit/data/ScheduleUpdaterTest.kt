@@ -5,6 +5,7 @@ import io.github.mislam09.dentontransit.appContext
 import io.github.mislam09.dentontransit.central
 import io.github.mislam09.dentontransit.closeAfter
 import io.github.mislam09.dentontransit.inMemoryDatabase
+import io.github.mislam09.dentontransit.snapshotFeed
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -17,6 +18,7 @@ import java.io.IOException
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlin.test.Test
@@ -54,7 +56,7 @@ class ScheduleUpdaterTest {
 
     private suspend fun update(): UpdateState {
         updater.update()
-        return withTimeout(30_000) { updater.state.first { it is UpdateState.Done || it is UpdateState.Failed } }
+        return withTimeout(30_000) { updater.state.first { it !is UpdateState.Checking && it !is UpdateState.Importing } }
     }
 
     @Test
@@ -103,6 +105,23 @@ class ScheduleUpdaterTest {
             assertEquals(1845, dao.trips().size)
         }
         assertFalse(folder.list().orEmpty().any(), "partial downloads must not pile up")
+    }
+
+    @Test
+    fun aScheduleThatHasNotStartedWaitsWhileTheOldOneIsInForce() = runBlocking {
+        val autumn = snapshotFeed.info.copy(firstDate = LocalDate.of(2026, 8, 24), lastDate = LocalDate.of(2026, 12, 13))
+        val validators = FeedValidators("\"autumn\"", null)
+        dao.replaceSchedule(snapshotFeed.copy(info = autumn).toRows(validators, central("2026-08-20T12:00")))
+
+        clock.now = central("2026-12-13T23:30")
+        assertEquals(UpdateState.Upcoming(LocalDate.of(2026, 12, 14)), update())
+        assertEquals(LocalDate.of(2026, 12, 13).toEpochDay(), dao.info()?.lastDate)
+        assertEquals(clock.millis(), dao.info()?.checkedAt)
+
+        clock.now = central("2026-12-14T00:30")
+        assertEquals(UpdateState.Done(changed = true), update())
+        assertEquals(listOf<FeedValidators?>(validators, validators), requests)
+        assertEquals(LocalDate.of(2027, 3, 7).toEpochDay(), dao.info()?.lastDate)
     }
 
     @Test

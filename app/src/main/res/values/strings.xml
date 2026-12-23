@@ -164,6 +164,7 @@
     <string name="downloading">Downloading the schedule\u2026</string>
     <string name="importing">Importing the schedule\u2026</string>
     <string name="update_installed">A new schedule was installed.</string>
+    <string name="update_upcoming">You have the current schedule. The next one starts on %1$s. Open the app with a connection from then on to get it.</string>
     <string name="update_not_needed">You have the current schedule.</string>
     <string name="update_failed">The update failed</string>
     <string name="old_schedule_kept">Your downloaded schedule is unchanged.</string>

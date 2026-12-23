@@ -55,7 +55,8 @@ cd denton-transit-companion
 **Import.** The app asks DCTA's server for the feed with the `ETag` of the copy it has, so an unchanged schedule is not
 downloaded again. It checks at most every 12 hours, when the app is open. A new feed is validated first and then
 replaces the old one in a single Room transaction. If the download, the validation or the write fails, the old schedule
-stays in use. Saved stops are kept separately and survive an update even if DCTA removes the stop.
+stays in use. It also stays while it is still in force and the new one has not started. Saved stops are kept separately
+and survive an update even if DCTA removes the stop.
 
 **Service days.** Times past 24:00:00 belong to the previous service day, so just after midnight the app also looks at
 yesterday's trips. Times count from noon minus 12 hours in DCTA's time zone, as GTFS defines them, which keeps the

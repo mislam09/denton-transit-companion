@@ -16,6 +16,7 @@ import java.io.IOException
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 
 sealed interface UpdateState {
     data object Idle : UpdateState
@@ -25,6 +26,9 @@ sealed interface UpdateState {
     data object Importing : UpdateState
 
     data class Done(val changed: Boolean) : UpdateState
+
+    /** DCTA has published its next schedule, and the stored one is still the one in force. */
+    data class Upcoming(val startsOn: LocalDate) : UpdateState
 
     data class Failed(val reason: UpdateFailure) : UpdateState
 }
@@ -59,7 +63,8 @@ class ScheduleUpdater(
     private suspend fun download(): UpdateState = withContext(Dispatchers.IO) {
         val file = File(downloadDirectory, "feed.zip.part")
         try {
-            val known = dao.info()?.let { FeedValidators(it.etag, it.lastModified) }
+            val stored = dao.info()
+            val known = stored?.let { FeedValidators(it.etag, it.lastModified) }
             when (val result = source.fetch(known, file)) {
                 FetchResult.NotModified -> {
                     dao.markChecked(clock.millis())
@@ -69,8 +74,16 @@ class ScheduleUpdater(
                     mutableState.value = UpdateState.Importing
                     val read = GtfsReader.read(file)
                     if (read.skippedRows.isNotEmpty()) Log.w(TAG, "Skipped rows by table: ${read.skippedRows}")
-                    dao.replaceSchedule(read.feed.toRows(result.validators, clock.instant()))
-                    UpdateState.Done(changed = true)
+                    val startsOn = read.feed.info.firstDate
+                    val today = clock.instant().atZone(read.feed.info.zone).toLocalDate()
+                    if (stored != null && today < startsOn && today <= LocalDate.ofEpochDay(stored.lastDate)) {
+                        // The stored validators stay, so the server sends the new schedule again at later checks.
+                        dao.markChecked(clock.millis())
+                        UpdateState.Upcoming(startsOn)
+                    } else {
+                        dao.replaceSchedule(read.feed.toRows(result.validators, clock.instant()))
+                        UpdateState.Done(changed = true)
+                    }
                 }
             }
         } catch (e: FeedServerException) {

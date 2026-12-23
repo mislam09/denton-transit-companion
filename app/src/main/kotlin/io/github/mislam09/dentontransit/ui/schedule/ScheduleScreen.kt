@@ -119,6 +119,8 @@ private fun ColumnScope.UpdateControls(update: UpdateState, onUpdate: () -> Unit
             UpdateState.Importing -> Progress(R.string.importing)
             is UpdateState.Done ->
                 Text(stringResource(if (update.changed) R.string.update_installed else R.string.update_not_needed))
+            is UpdateState.Upcoming ->
+                Text(stringResource(R.string.update_upcoming, LocalFormats.current.fullDate(update.startsOn)))
             is UpdateState.Failed -> Notice(
                 stringResource(R.string.update_failed),
                 text = stringResource(failureText(update.reason)) + " " + stringResource(R.string.old_schedule_kept),
