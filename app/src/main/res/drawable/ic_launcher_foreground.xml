@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Two stops joined by a route line, with the bus between them. -->
+    <path
+        android:pathData="M36,74 L36,56 Q36,46 46,46 L62,46 Q72,46 72,36 L72,34"
+        android:strokeWidth="6"
+        android:strokeColor="#F6F5F0"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#F2B84B"
+        android:pathData="M36,74 m-8,0 a8,8 0,1 1,16 0 a8,8 0,1 1,-16 0" />
+    <path
+        android:fillColor="#F6F5F0"
+        android:pathData="M72,34 m-8,0 a8,8 0,1 1,16 0 a8,8 0,1 1,-16 0" />
+</vector>

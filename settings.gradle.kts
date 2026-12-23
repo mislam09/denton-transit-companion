@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "denton-transit-companion"
-include(":core")
+include(":core", ":app")
