@@ -7,6 +7,7 @@ import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.then
+import androidx.compose.ui.unit.dp
 import io.github.mislam09.dentontransit.AppContainer
 import io.github.mislam09.dentontransit.SnapshotSource
 import io.github.mislam09.dentontransit.appContext
@@ -32,6 +34,7 @@ import org.junit.Rule
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.Test
+import kotlin.test.assertTrue
 
 /** Uses the app as a rider would, on the published schedule and at fixed dates. */
 @OptIn(ExperimentalTestApi::class)
@@ -141,6 +144,19 @@ class TransitAppTest {
         compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Show earlier trips"))
         tap("Show earlier trips")
         compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("8:46 AM \u2192 9:06 AM"))
+    }
+
+    @Test
+    fun departureTimesOfARouteStayApartWithLargeText() {
+        open(at = "2026-12-23T08:05", display = DeviceConfigurationOverride.FontScale(2f))
+        waitFor("Next scheduled direct trips today")
+        compose.onNodeWithText("Search").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("DP141")
+        tap("Sign: Discovery Prk")
+        waitFor("7:50 AM")
+        val first = compose.onNodeWithText("7:00 AM").getUnclippedBoundsInRoot()
+        val second = compose.onNodeWithText("7:50 AM").getUnclippedBoundsInRoot()
+        assertTrue(second.left - first.right >= 8.dp || second.top >= first.bottom, "$first and $second touch")
     }
 
     @Test

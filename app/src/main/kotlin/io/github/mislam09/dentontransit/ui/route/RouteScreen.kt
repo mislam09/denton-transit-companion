@@ -23,9 +23,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.mislam09.dentontransit.R
 import io.github.mislam09.dentontransit.data.RouteDirection
 import io.github.mislam09.dentontransit.ui.Navigator
@@ -106,7 +108,11 @@ private fun RouteContent(
                         onAction = { next?.let(viewModel::setDate) },
                     )
                 } else {
-                    FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(
+                        Modifier.selectableGroup(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
                         state.directions.forEachIndexed { index, item ->
                             FilterChip(
                                 selected = item === direction,
@@ -136,7 +142,9 @@ private fun Starts(direction: RouteDirection, state: RouteState.Ready, navigator
     val formats = LocalFormats.current
     Column(Modifier.padding(horizontal = 16.dp)) {
         SectionHeader(stringResource(R.string.scheduled_from, direction.stops.first().name))
-        FlowRow {
+        // The width follows the text size, so that the times line up in columns at any size.
+        val width = with(LocalDensity.current) { 76.sp.toDp() }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             for (start in direction.starts) {
                 val passed = start.time < state.now
                 Text(
@@ -145,7 +153,7 @@ private fun Starts(direction: RouteDirection, state: RouteState.Ready, navigator
                         .clickable(onClickLabel = stringResource(R.string.show_trip)) {
                             navigator.openTrip(start.tripId, state.date, direction.stops.first().id)
                         }
-                        .sizeIn(minWidth = 88.dp, minHeight = MinimumTapHeight)
+                        .sizeIn(minWidth = width, minHeight = MinimumTapHeight)
                         .wrapContentHeight(),
                     style = TimeStyle.copy(fontSize = MaterialTheme.typography.bodyLarge.fontSize),
                     fontWeight = if (passed) FontWeight.Normal else FontWeight.SemiBold,
