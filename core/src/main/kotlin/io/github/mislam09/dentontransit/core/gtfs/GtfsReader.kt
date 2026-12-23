@@ -14,12 +14,17 @@ import java.util.zip.ZipFile
 /** The archive is not a schedule this app can use. The message is safe to show to a user. */
 class InvalidFeedException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
-/** [skippedRows] counts unusable records by table; the reader rejects the feed when there are too many. */
+/**
+ * [skippedRows] counts the records left out, by table. A feed that would lose more than one trip in a hundred, or any
+ * part of its calendar, is rejected instead.
+ */
 data class GtfsReadResult(val feed: GtfsFeed, val skippedRows: Map<String, Int>)
 
 object GtfsReader {
-    private const val MAX_TABLE_BYTES = 256L * 1024 * 1024
-    private const val MAX_SKIPPED_TRIP_SHARE = 0.01
+    /** Many times the size of DCTA's largest table, and still small enough to read on a phone. */
+    private const val MAX_TABLE_BYTES = 32L * 1024 * 1024
+    private const val MAX_UNUSABLE_TRIP_SHARE = 0.01
+    private val FLAGS = setOf("0", "1")
 
     fun read(file: File): GtfsReadResult = try {
         ZipFile(file).use { zip ->
@@ -50,13 +55,16 @@ object GtfsReader {
     private class FeedParser(private val open: (table: String) -> InputStream?) {
         private val skipped = sortedMapOf<String, Int>()
 
+        /** Trips that any table mentions but that cannot be shown. A row without a trip id stands for one trip. */
+        private val unusableTrips = HashSet<String>()
+
         fun parse(): GtfsReadResult {
             val agency = readAgency()
             val stops = readStops()
             val routes = readRoutes()
             val services = readServices()
             val headers = readTripHeaders(routes, services)
-            val frequencies = readFrequencies(headers.keys)
+            val frequencies = readFrequencies(headers)
             val trips = readTrips(headers, stops, frequencies)
             val range = readFeedRange(services.values)
             val transfers = readTransfers(stops)
@@ -149,17 +157,22 @@ object GtfsReader {
 
         private fun readServices(): Map<String, Service> {
             val services = LinkedHashMap<String, Service>()
-            table("calendar", optional = true) { row ->
+            // One row here decides the service of hundreds of trips, so none may be skipped.
+            val dayColumns = DayOfWeek.entries.associateWith { it.name.lowercase() }
+            val columns = listOf("service_id", "start_date", "end_date") + dayColumns.values
+            table("calendar", required = columns, optional = true) { row ->
                 val id = row["service_id"]
                 val first = row["start_date"]?.toGtfsDate()
                 val last = row["end_date"]?.toGtfsDate()
-                if (id == null || first == null || last == null) return@table skip("calendar")
-                val days = DayOfWeek.entries.filterTo(mutableSetOf()) { row[it.name.lowercase()] == "1" }
-                services[id] = Service(id, days, first, last, emptySet(), emptySet())
+                val runs = dayColumns.mapValues { row[it.value] }
+                if (id == null || id in services || first == null || last == null || runs.values.any { it !in FLAGS }) {
+                    throw unreadable("calendar", row)
+                }
+                services[id] = Service(id, runs.filterValues { it == "1" }.keys, first, last, emptySet(), emptySet())
             }
             val added = HashMap<String, MutableSet<LocalDate>>()
             val removed = HashMap<String, MutableSet<LocalDate>>()
-            table("calendar_dates", optional = true) { row ->
+            table("calendar_dates", required = listOf("service_id", "date", "exception_type"), optional = true) { row ->
                 val id = row["service_id"]
                 val date = row["date"]?.toGtfsDate()
                 val target = when (row["exception_type"]) {
@@ -167,10 +180,11 @@ object GtfsReader {
                     "2" -> removed
                     else -> null
                 }
-                if (id == null || date == null || target == null) return@table skip("calendar_dates")
+                if (id == null || date == null || target == null) throw unreadable("calendar_dates", row)
                 target.getOrPut(id, ::mutableSetOf) += date
             }
-            for (id in added.keys + removed.keys) {
+            // A service that is only ever removed has lost its calendar row. Its trips then count as unusable.
+            for (id in services.keys + added.keys) {
                 val base = services[id] ?: Service(id, emptySet(), null, null, emptySet(), emptySet())
                 services[id] = base.copy(addedDates = added[id].orEmpty(), removedDates = removed[id].orEmpty())
             }
@@ -184,7 +198,10 @@ object GtfsReader {
                 val id = row["trip_id"]
                 val routeId = row["route_id"]
                 val serviceId = row["service_id"]
-                if (id == null || routeId !in routes || serviceId !in services) return@table skip("trips")
+                if (id == null || id in headers || routeId !in routes || serviceId !in services) {
+                    unusableTrips += id ?: "trips.txt line ${row.line}"
+                    return@table
+                }
                 headers[id] = Trip(
                     id = id,
                     routeId = routeId!!,
@@ -197,16 +214,18 @@ object GtfsReader {
             return headers
         }
 
-        private fun readFrequencies(tripIds: Set<String>): Map<String, List<Frequency>> {
+        private fun readFrequencies(trips: Map<String, Trip>): Map<String, List<Frequency>> {
             val frequencies = HashMap<String, MutableList<Frequency>>()
             table("frequencies", optional = true) { row ->
                 val tripId = row["trip_id"]
                 val start = row["start_time"]?.toGtfsSeconds()
                 val end = row["end_time"]?.toGtfsSeconds()
                 val headway = row["headway_secs"]?.toIntOrNull()
-                if (tripId == null || tripId !in tripIds || start == null || end == null ||
+                if (tripId == null || tripId !in trips || start == null || end == null ||
                     headway == null || headway <= 0 || end <= start
                 ) {
+                    // Without its headway this would pass for a single departure.
+                    unusableTrips += tripId ?: "frequencies.txt line ${row.line}"
                     return@table skip("frequencies")
                 }
                 frequencies.getOrPut(tripId, ::mutableListOf) +=
@@ -221,10 +240,8 @@ object GtfsReader {
             frequencies: Map<String, List<Frequency>>,
         ): List<Trip> {
             val rows = HashMap<String, MutableList<RawStopTime>>(headers.size * 2)
-            val damaged = HashSet<String>()
             table("stop_times", required = listOf("trip_id", "stop_id", "stop_sequence")) { row ->
-                val tripId = row["trip_id"] ?: return@table skip("stop_times")
-                if (tripId !in headers) return@table skip("stop_times")
+                val tripId = row["trip_id"]
                 val stop = row["stop_id"]?.let(stops::get)
                 val sequence = row["stop_sequence"]?.toIntOrNull()
                 val arrivalText = row["arrival_time"] ?: row["departure_time"]
@@ -232,8 +249,10 @@ object GtfsReader {
                 val arrival = arrivalText?.toGtfsSeconds()
                 val departure = departureText?.toGtfsSeconds()
                 val unreadableTime = arrivalText != null && (arrival == null || departure == null)
-                if (stop == null || stop.isStation || sequence == null || unreadableTime) {
-                    damaged += tripId
+                if (tripId == null || tripId !in headers || stop == null || stop.isStation || sequence == null ||
+                    unreadableTime
+                ) {
+                    unusableTrips += tripId ?: "stop_times.txt line ${row.line}"
                     return@table skip("stop_times")
                 }
                 rows.getOrPut(tripId, ::mutableListOf) += RawStopTime(
@@ -249,21 +268,21 @@ object GtfsReader {
 
             // A trip with a missing or contradictory stop would silently show a wrong ride, so drop all of it.
             val trips = ArrayList<Trip>(headers.size)
-            var unusable = 0
             for ((id, header) in headers) {
-                val stopTimes = if (id in damaged) null else rows[id]?.let(::completeStopTimes)
+                val stopTimes = if (id in unusableTrips) null else rows[id]?.let(::completeStopTimes)
                 if (stopTimes == null) {
-                    unusable++
+                    unusableTrips += id
                     continue
                 }
                 val trip = header.copy(stopTimes = stopTimes)
                 trips += frequencies[id]?.let { expandFrequencies(trip, it) } ?: listOf(trip)
             }
-            if (unusable > 0) skipped["trips"] = (skipped["trips"] ?: 0) + unusable
             if (trips.isEmpty()) throw InvalidFeedException("The schedule contains no usable trips.")
-            if (unusable > headers.size * MAX_SKIPPED_TRIP_SHARE) {
-                throw InvalidFeedException("$unusable of ${headers.size} trips in the schedule are unusable.")
+            val total = (headers.keys + unusableTrips).size
+            if (unusableTrips.size > total * MAX_UNUSABLE_TRIP_SHARE) {
+                throw InvalidFeedException("${unusableTrips.size} of $total trips in the schedule are unusable.")
             }
+            if (unusableTrips.isNotEmpty()) skipped["trips"] = unusableTrips.size
             return trips
         }
 
@@ -322,6 +341,9 @@ object GtfsReader {
                 table.forEachRow(action)
             }
         }
+
+        private fun unreadable(table: String, row: CsvRow) =
+            InvalidFeedException("Line ${row.line} of $table.txt cannot be read.")
 
         private fun skip(table: String) {
             skipped[table] = (skipped[table] ?: 0) + 1

@@ -185,6 +185,20 @@ class GtfsReaderTest {
     }
 
     @Test
+    fun `a headway that cannot be read does not leave a single departure behind`() {
+        tables["frequencies"] = "trip_id,start_time,end_time,headway_secs\nt,09:00:00,10:00:00,"
+        assertContains(rejection(), "no usable trips")
+    }
+
+    @Test
+    fun `a table that never seems to end is given up on`() {
+        val row = "DCTA,http://example.org,America/Chicago\n"
+        tables["agency"] = "agency_name,agency_url,agency_timezone\n" + row.repeat(33 * 1024 * 1024 / row.length)
+        val cause = assertFailsWith<InvalidFeedException> { read() }.cause
+        assertContains(cause?.message.orEmpty(), "exceeds")
+    }
+
+    @Test
     fun `missing tables, columns and time zones are named`() {
         val stopTimes = tables.remove("stop_times")!!
         assertContains(rejection(), "stop_times.txt")
