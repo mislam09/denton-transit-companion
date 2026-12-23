@@ -167,6 +167,7 @@ object GtfsReader {
                 if (id == null || id in services || first == null || last == null || runs.values.any { it !in FLAGS }) {
                     throw unreadable("calendar", row)
                 }
+                if (last < first) throw InvalidFeedException("Line ${row.line} of calendar.txt ends before it starts.")
                 services[id] = Service(id, runs.filterValues { it == "1" }.keys, first, last, emptySet(), emptySet())
             }
             val added = HashMap<String, MutableSet<LocalDate>>()
@@ -182,11 +183,13 @@ object GtfsReader {
                 if (id == null || date == null || target == null) throw unreadable("calendar_dates", row)
                 target.getOrPut(id, ::mutableSetOf) += date
             }
-            // A service that is only ever removed has lost its calendar row. Its trips then count as unusable.
             for (id in services.keys + added.keys) {
                 val base = services[id] ?: Service(id, emptySet(), null, null, emptySet(), emptySet())
                 services[id] = base.copy(addedDates = added[id].orEmpty(), removedDates = removed[id].orEmpty())
             }
+            // Trips of a service that never runs have more likely lost their dates than been published that way.
+            // Without the service they count as unusable.
+            services.values.removeIf { !it.everRuns() }
             if (services.isEmpty()) throw InvalidFeedException("The schedule has no service calendar.")
             return services
         }

@@ -11,22 +11,28 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
-/** Damages one table of the published schedule at a time. A feed that lost service must not replace a good one. */
+private typealias Damage = (List<String>) -> List<String>
+
+/** Damages one or two tables of the published schedule. A feed that lost service must not replace a good one. */
 class DamagedFeedTest {
     @get:Rule
     val folder = TemporaryFolder()
 
-    private fun read(table: String, damage: (List<String>) -> List<String>): GtfsReadResult {
+    private fun read(table: String, damage: Damage) = read(table to damage)
+
+    private fun read(vararg damages: Pair<String, Damage>): GtfsReadResult {
+        val damageTo = damages.toMap()
         val file = folder.newFile()
         ZipFile(DctaSnapshot.file).use { source ->
             ZipOutputStream(file.outputStream()).use { target ->
                 for (entry in source.entries()) {
                     val bytes = source.getInputStream(entry).readBytes()
                     target.putNextEntry(ZipEntry(entry.name))
-                    if (entry.name == "$table.txt") {
+                    val damage = damageTo[entry.name.removeSuffix(".txt")]
+                    if (damage != null) {
                         val lines = bytes.decodeToString().lines().filter(String::isNotEmpty)
                         val damaged = damage(lines)
-                        check(damaged != lines) { "$table.txt was not changed" }
+                        check(damaged != lines) { "${entry.name} was not changed" }
                         target.write(damaged.joinToString("\n").encodeToByteArray())
                     } else {
                         target.write(bytes)
@@ -37,8 +43,10 @@ class DamagedFeedTest {
         return GtfsReader.read(file)
     }
 
-    private fun rejection(table: String, damage: (List<String>) -> List<String>): String =
-        assertFailsWith<InvalidFeedException> { read(table, damage) }.message.orEmpty()
+    private fun rejection(table: String, damage: Damage) = rejection(table to damage)
+
+    private fun rejection(vararg damages: Pair<String, Damage>): String =
+        assertFailsWith<InvalidFeedException> { read(*damages) }.message.orEmpty()
 
     private fun edit(row: String, old: String, new: String) = { lines: List<String> ->
         lines.map { if (it.startsWith(row)) it.replace(old, new) else it }
@@ -51,6 +59,23 @@ class DamagedFeedTest {
         assertContains(rejection("calendar", edit("A-Train-Fr", "20261214", "14 Dec")), "calendar.txt")
         assertContains(rejection("calendar", edit("Spring-Sa", ",0,0,0,0,0,1,0", ",0,0,0,0,0,yes,0")), "calendar.txt")
         assertContains(rejection("calendar", edit("service_id", "monday", "mon")), "monday")
+    }
+
+    @Test
+    fun `a calendar row that ends before it starts is not taken for a service that never runs`() {
+        val wrongYear = rejection("calendar", edit("Spring-Weekday", "20270307", "20260307"))
+        assertContains(wrongYear, "ends before it starts")
+        val swapped = rejection("calendar", edit("Spring-Weekday", "20270111,20270307", "20270307,20270111"))
+        assertContains(swapped, "ends before it starts")
+    }
+
+    @Test
+    fun `a service without a single running date makes its trips unusable`() {
+        assertContains(rejection("calendar", edit("Spring-Weekday", ",1,1,1,1,1,0,0", ",0,0,0,0,0,0,0")), "906 of 1845 trips")
+        // One Thursday, which calendar_dates.txt cancels.
+        val onlyAHoliday = edit("Spring-Weekday", "20270111,20270307", "20270114,20270114")
+        val cancelled = { rows: List<String> -> rows + "Spring-Weekday,20270114,2" }
+        assertContains(rejection("calendar" to onlyAHoliday, "calendar_dates" to cancelled), "906 of 1845 trips")
     }
 
     @Test

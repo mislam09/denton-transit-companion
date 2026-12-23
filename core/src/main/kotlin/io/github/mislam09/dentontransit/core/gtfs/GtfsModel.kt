@@ -59,6 +59,11 @@ data class Service(
         firstDate == null || lastDate == null -> false
         else -> date in firstDate..lastDate && date.dayOfWeek in days
     }
+
+    /** Whether there is any date at all on which this runs. */
+    fun everRuns(): Boolean = addedDates.any(::runsOn) ||
+        (firstDate != null && lastDate != null && days.isNotEmpty() &&
+            generateSequence(firstDate) { it.plusDays(1) }.takeWhile { it <= lastDate }.any(::runsOn))
 }
 
 data class Trip(
