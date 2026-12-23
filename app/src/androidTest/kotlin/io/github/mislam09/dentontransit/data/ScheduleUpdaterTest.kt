@@ -1,5 +1,6 @@
 package io.github.mislam09.dentontransit.data
 
+import io.github.mislam09.dentontransit.MovableClock
 import io.github.mislam09.dentontransit.SnapshotSource
 import io.github.mislam09.dentontransit.appContext
 import io.github.mislam09.dentontransit.central
@@ -15,24 +16,14 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import java.io.File
 import java.io.IOException
-import java.time.Clock
 import java.time.Duration
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
-import java.time.ZoneOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 
 class ScheduleUpdaterTest {
-    private class MovableClock(var now: Instant) : Clock() {
-        override fun instant() = now
-        override fun getZone(): ZoneId = ZoneOffset.UTC
-        override fun withZone(zone: ZoneId?): Clock = this
-    }
-
     private val database = inMemoryDatabase()
     private val dao = database.scheduleDao()
     private val scope = CoroutineScope(Dispatchers.Default)

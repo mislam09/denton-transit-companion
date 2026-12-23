@@ -1,0 +1,64 @@
+package io.github.mislam09.dentontransit.ui
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
+import io.github.mislam09.dentontransit.AppContainer
+import io.github.mislam09.dentontransit.MovableClock
+import io.github.mislam09.dentontransit.SnapshotSource
+import io.github.mislam09.dentontransit.appContext
+import io.github.mislam09.dentontransit.central
+import io.github.mislam09.dentontransit.closeAfter
+import io.github.mislam09.dentontransit.core.planner.TimeConstraint
+import io.github.mislam09.dentontransit.inMemoryDatabase
+import io.github.mislam09.dentontransit.ui.plan.PlanOutcome
+import io.github.mislam09.dentontransit.ui.plan.PlanState
+import io.github.mislam09.dentontransit.ui.plan.PlanViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import java.time.LocalDate
+import java.time.LocalTime
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class PlanViewModelTest {
+    private val clock = MovableClock(central("2026-12-23T13:03"))
+    private val container = AppContainer(inMemoryDatabase(), SnapshotSource(), appContext.cacheDir, clock)
+
+    private val viewModel by lazy { PlanViewModel(container, SavedStateHandle()) }
+
+    @After
+    fun close() = container.database.closeAfter(viewModel.viewModelScope, container.scope)
+
+    private suspend fun await(condition: (PlanState) -> Boolean): PlanState =
+        withTimeout(30_000) { viewModel.state.filterNotNull().first(condition) }
+
+    @Test
+    fun leavingNowStaysNowWhileTheStopsAreBeingChosen() = runBlocking(Dispatchers.Main) {
+        container.updater.update()
+        await { true }
+
+        viewModel.setConstraint(TimeConstraint.DEPART_AFTER)
+        clock.now = central("2026-12-23T13:05")
+        viewModel.setFrom("4216846")
+        viewModel.setTo("839387")
+
+        val planned = await { it.outcome is PlanOutcome.Found }
+        assertEquals(LocalDate.of(2026, 12, 23), planned.date)
+        assertEquals(LocalTime.of(13, 5), planned.time)
+
+        viewModel.setConstraint(TimeConstraint.ARRIVE_BY)
+        assertEquals(LocalTime.of(14, 30), await { it.constraint == TimeConstraint.ARRIVE_BY }.time)
+    }
+
+    @Test
+    fun aChosenTimeThatHasPassedMeansTomorrow() = runBlocking(Dispatchers.Main) {
+        container.updater.update()
+        await { true }
+        viewModel.setTime(LocalTime.of(9, 30))
+        assertEquals(LocalDate.of(2026, 12, 24), await { it.time == LocalTime.of(9, 30) }.date)
+    }
+}

@@ -23,6 +23,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.ZoneOffset
 
 private const val SNAPSHOT = "dcta-gtfs-2026-12-17.zip"
 
@@ -32,14 +33,20 @@ fun central(text: String): Instant = LocalDateTime.parse(text).atZone(CENTRAL).t
 
 fun clockAt(text: String): Clock = Clock.fixed(central(text), CENTRAL)
 
+class MovableClock(var now: Instant) : Clock() {
+    override fun instant() = now
+    override fun getZone(): ZoneId = ZoneOffset.UTC
+    override fun withZone(zone: ZoneId?): Clock = this
+}
+
 val appContext: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
 fun inMemoryDatabase(): TransitDatabase =
     Room.inMemoryDatabaseBuilder(appContext, TransitDatabase::class.java).build()
 
-/** Stops the work in [scope] before closing. A query that is still running on a closed database ends the process. */
-fun TransitDatabase.closeAfter(scope: CoroutineScope) {
-    runBlocking { scope.coroutineContext.job.cancelAndJoin() }
+/** Stops the work in [scopes] before closing. A query that is still running on a closed database ends the process. */
+fun TransitDatabase.closeAfter(vararg scopes: CoroutineScope) {
+    runBlocking { scopes.forEach { it.coroutineContext.job.cancelAndJoin() } }
     close()
 }
 

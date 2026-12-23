@@ -74,11 +74,7 @@ class PlanViewModel(private val container: AppContainer, private val saved: Save
 
     fun setTime(time: LocalTime) = change(TIME to time.toString())
 
-    fun setConstraint(constraint: TimeConstraint) {
-        val leaveNow = constraint == TimeConstraint.DEPART_AFTER && saved.get<String>(TIME) == null
-        val time = mutableState.value?.schedule?.takeIf { leaveNow }?.let { localNow(it).toLocalTime().toString() }
-        change(CONSTRAINT to constraint.name, TIME to (time ?: saved[TIME]))
-    }
+    fun setConstraint(constraint: TimeConstraint) = change(CONSTRAINT to constraint.name)
 
     fun swap() = change(FROM to saved[TO], TO to saved[FROM])
 
@@ -131,7 +127,12 @@ class PlanViewModel(private val container: AppContainer, private val saved: Save
         search?.cancel()
         val now = localNow(schedule)
         val today = now.toLocalDate()
-        val time = saved.get<String>(TIME)?.let(LocalTime::parse) ?: defaultArrival(now)
+        val constraint = saved.get<String>(CONSTRAINT)?.let(TimeConstraint::valueOf) ?: TimeConstraint.ARRIVE_BY
+        // Until the user picks a time, "leave after" means now, also when now has moved on since the last search.
+        val time = saved.get<String>(TIME)?.let(LocalTime::parse) ?: when (constraint) {
+            TimeConstraint.ARRIVE_BY -> defaultArrival(now)
+            TimeConstraint.DEPART_AFTER -> now.toLocalTime()
+        }
         val next = PlanState(
             schedule = schedule,
             today = today,
@@ -140,7 +141,7 @@ class PlanViewModel(private val container: AppContainer, private val saved: Save
             date = saved.get<String>(DATE)?.let(LocalDate::parse)
                 ?: if (time >= now.toLocalTime()) today else today.plusDays(1),
             time = time,
-            constraint = saved.get<String>(CONSTRAINT)?.let(TimeConstraint::valueOf) ?: TimeConstraint.ARRIVE_BY,
+            constraint = constraint,
             outcome = PlanOutcome.Incomplete,
         )
         if (next.from == null || next.to == null) {

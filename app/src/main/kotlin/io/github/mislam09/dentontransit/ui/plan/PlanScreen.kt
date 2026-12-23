@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.mislam09.dentontransit.R
 import io.github.mislam09.dentontransit.core.gtfs.Stop
+import io.github.mislam09.dentontransit.core.planner.Journey
 import io.github.mislam09.dentontransit.core.planner.NoJourneyReason
 import io.github.mislam09.dentontransit.core.planner.TimeConstraint
 import io.github.mislam09.dentontransit.ui.Navigator
@@ -84,7 +85,7 @@ fun PlanScreen(state: PlanState?, viewModel: PlanViewModel, navigator: Navigator
                 PlanOutcome.Searching -> item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
                 is PlanOutcome.NotFound -> item { NotFoundNotice(outcome, state, viewModel) }
                 is PlanOutcome.Found -> {
-                    itemsIndexed(outcome.journeys, key = { _, it -> "${it.departure}/${it.arrival}/${it.legs.size}" }) {
+                    itemsIndexed(outcome.journeys, key = { _, it -> it.listKey() }) {
                             index, journey ->
                         JourneyCard(
                             journey = journey,
@@ -112,6 +113,9 @@ fun PlanScreen(state: PlanState?, viewModel: PlanViewModel, navigator: Navigator
         }
     }
 }
+
+/** Two options that leave together always differ in rides or walking, or one of them would have been dropped. */
+private fun Journey.listKey() = "$departure/$arrival/${rides.size}/$walkSeconds"
 
 @Composable
 private fun EndsPanel(state: PlanState, viewModel: PlanViewModel, onChoose: (End) -> Unit) {
