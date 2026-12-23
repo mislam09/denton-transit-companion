@@ -36,7 +36,7 @@ class ArriveByPlanner(private val timetable: Timetable, private val maximumRides
         deadline: Instant,
         earliestDeparture: Instant,
     ): List<Journey> {
-        if (earliestDeparture >= deadline || origin overlaps destination) return emptyList()
+        if (earliestDeparture > deadline || origin overlaps destination) return emptyList()
         val search = Search(origin, destination, deadline.epochSecond, earliestDeparture.epochSecond)
         return search.run().map(search::toJourney)
     }

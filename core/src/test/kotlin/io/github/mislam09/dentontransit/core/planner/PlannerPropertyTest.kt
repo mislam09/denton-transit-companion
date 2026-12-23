@@ -132,7 +132,8 @@ class PlannerPropertyTest {
         val calls = List(random.nextInt(3, 7)) {
             val arrival = clock
             val departure = arrival + if (random.nextInt(4) == 0) 120 else 0
-            clock = departure + random.nextInt(1, 9) * 60
+            // Stops close together often have the same scheduled minute.
+            clock = departure + random.nextInt(0, 9) * 60
             StopTime(
                 platforms.random(random), arrival, departure, approximate = false,
                 pickup = if (random.nextInt(8) == 0) BoardingRule.NONE else BoardingRule.REGULAR,

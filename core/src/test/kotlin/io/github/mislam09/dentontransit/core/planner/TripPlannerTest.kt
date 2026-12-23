@@ -107,6 +107,19 @@ class TripPlannerTest {
     }
 
     @Test
+    fun `a ride can leave and arrive in the very minute that was asked for`() {
+        val adjacent = Timetable(
+            feedOf(listOf(stop("a"), stop("b", 900.0)), listOf(trip("t", call("a", "8:00"), call("b", "8:00")))),
+        )
+        for (constraint in TimeConstraint.entries) {
+            val request = request("2027-01-13", "08:00", constraint)
+                .copy(origin = adjacent.place("a")!!, destination = adjacent.place("b")!!)
+            assertEquals(listOf("t"), trips(TripPlanner(adjacent).plan(request, Instant.EPOCH)))
+            assertEquals(listOf("t"), trips(TripPlanner(adjacent).plan(request, central("2027-01-13T08:00"))))
+        }
+    }
+
+    @Test
     fun `origin and destination in the same place need no trip`() {
         val request = request("2027-01-13", "10:30").copy(destination = timetable.place("a")!!)
         assertEquals(NoJourneyReason.SamePlace, failure(planner.plan(request, Instant.EPOCH)).reason)
