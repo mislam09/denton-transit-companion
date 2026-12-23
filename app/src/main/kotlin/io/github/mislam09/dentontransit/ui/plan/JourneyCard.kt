@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -137,7 +138,7 @@ private fun RideSteps(ride: RideLeg, schedule: Schedule, onOpenRide: (RideLeg) -
             RouteBadge(schedule.routes.getValue(ride.trip.routeId))
             Text(stringResource(R.string.towards, destination), style = MaterialTheme.typography.bodyMedium)
         }
-        TextButton({ onOpenRide(ride) }) {
+        TextButton({ onOpenRide(ride) }, contentPadding = PaddingValues(vertical = 8.dp)) {
             Text(pluralStringResource(R.plurals.stops_ridden, ride.stopsRidden, ride.stopsRidden))
         }
     }

@@ -23,7 +23,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -64,7 +63,7 @@ private const val PLAN_ROUTE =
 
 private enum class Tab(val route: String, val label: Int, val icon: Int) {
     HOME_TAB(HOME, R.string.tab_home, R.drawable.ic_home),
-    PLAN_TAB(PLAN, R.string.tab_plan, R.drawable.ic_plan),
+    PLAN_TAB(PLAN_ROUTE, R.string.tab_plan, R.drawable.ic_plan),
     SEARCH_TAB(SEARCH, R.string.tab_search, R.drawable.ic_search),
 }
 
@@ -103,10 +102,14 @@ class Navigator(private val controller: NavHostController) {
         )
     }
 
-    fun openTab(route: String) = controller.navigate(route) {
-        popUpTo(controller.graph.findStartDestination().id) { saveState = true }
-        launchSingleTop = true
-        restoreState = true
+    /** Returns to a tab that is already open below this screen, or else opens it as it was last left. */
+    fun openTab(route: String) {
+        if (controller.popBackStack(route, inclusive = false, saveState = route == HOME)) return
+        controller.navigate(route.substringBefore('?')) {
+            popUpTo(HOME) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
     }
 }
 
@@ -142,7 +145,7 @@ private fun Main(container: AppContainer, schedule: Schedule) {
 @Composable
 private fun Tabs(controller: NavHostController, navigator: Navigator) {
     val entry by controller.currentBackStackEntryAsState()
-    val current = entry?.destination?.route?.substringBefore('?')
+    val current = entry?.destination?.route
     NavigationBar {
         for (tab in Tab.entries) {
             NavigationBarItem(

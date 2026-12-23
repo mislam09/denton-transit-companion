@@ -112,8 +112,8 @@
 
     <!-- Search -->
     <string name="search_title">Search</string>
-    <string name="search_label">Route, stop, street or stop number</string>
-    <string name="search_stops_label">Stop, street or stop number</string>
+    <string name="search_label">Route, stop or street</string>
+    <string name="search_stops_label">Stop or street</string>
     <string name="clear_search">Clear search</string>
     <string name="nothing_found">Nothing matches \u201c%1$s\u201d.</string>
     <string name="no_routes_here">No scheduled service</string>

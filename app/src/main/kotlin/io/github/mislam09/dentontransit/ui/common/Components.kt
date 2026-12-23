@@ -93,7 +93,7 @@ fun RouteBadge(route: RouteEntity, modifier: Modifier = Modifier) {
         text = route.code,
         modifier = modifier
             .background(opaque(background), RoundedCornerShape(6.dp))
-            .widthIn(min = 40.dp)
+            .widthIn(min = 64.dp)
             .padding(horizontal = 8.dp, vertical = 3.dp)
             .semantics { contentDescription = description },
         color = opaque(readableTextColor(background)),

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectableGroup
@@ -133,7 +134,7 @@ private fun Starts(direction: RouteDirection, state: RouteState.Ready, navigator
     val formats = LocalFormats.current
     Column(Modifier.padding(horizontal = 16.dp)) {
         SectionHeader(stringResource(R.string.scheduled_from, direction.stops.first().name))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        FlowRow {
             for (start in direction.starts) {
                 val passed = start.time < state.now
                 Text(
@@ -142,7 +143,8 @@ private fun Starts(direction: RouteDirection, state: RouteState.Ready, navigator
                         .clickable(onClickLabel = stringResource(R.string.show_trip)) {
                             navigator.openTrip(start.tripId, state.date, direction.stops.first().id)
                         }
-                        .padding(horizontal = 8.dp, vertical = 12.dp),
+                        .widthIn(min = 88.dp)
+                        .padding(vertical = 12.dp),
                     style = TimeStyle.copy(fontSize = MaterialTheme.typography.bodyLarge.fontSize),
                     fontWeight = if (passed) FontWeight.Normal else FontWeight.SemiBold,
                     color = if (passed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
