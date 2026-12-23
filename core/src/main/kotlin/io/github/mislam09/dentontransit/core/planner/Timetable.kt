@@ -136,7 +136,7 @@ class Timetable(
     private fun buildChanges(rules: List<TransferRule>): List<List<Change>> {
         val ruleByPair = HashMap<Pair<String, String>, TransferRule>()
         // Rules between stations apply to all their platforms; a rule naming a platform is more specific and wins.
-        for (rule in rules.sortedByDescending { membersOf(it.fromStopId).size + membersOf(it.toStopId).size }) {
+        for (rule in rules.sortedByDescending { listOf(it.fromStopId, it.toStopId).count(::isStation) }) {
             for (from in membersOf(rule.fromStopId)) {
                 for (to in membersOf(rule.toStopId)) ruleByPair[from to to] = rule
             }
@@ -162,6 +162,8 @@ class Timetable(
             }
         }
     }
+
+    private fun isStation(stopId: String): Boolean = stopsById[stopId]?.isStation == true
 
     private fun membersOf(stopId: String): Set<String> = place(stopId)?.stopIds.orEmpty()
 

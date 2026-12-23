@@ -58,7 +58,7 @@ class PlannerPropertyTest {
     @Test
     fun `leaving after a time offers the earliest arrival and every easier journey soon after it`() {
         var withEasier = 0
-        repeat(2000) { seed ->
+        repeat(2500) { seed ->
             val random = Random(seed)
             val feed = randomFeed(random)
             val walking = WalkingModel(maximumWalkSeconds = 420)
@@ -95,8 +95,13 @@ class PlannerPropertyTest {
     private fun randomFeed(random: Random): GtfsFeed {
         val stops = buildList {
             add(stop("station", isStation = true))
-            repeat(2) { add(stop("bay$it", 60.0 * it, 0.0, parent = "station")) }
-            repeat(5) { add(stop("s$it", random.nextDouble(-1500.0, 1500.0), random.nextDouble(-1500.0, 1500.0))) }
+            // Up to 975 s apart on foot, which is past the walking limit but still within one station.
+            repeat(2) { add(stop("bay$it", it * random.nextDouble(60.0, 900.0), parent = "station")) }
+            add(stop("depot", isStation = true))
+            repeat(5) {
+                val parent = "depot".takeIf { _ -> it == 0 }
+                add(stop("s$it", random.nextDouble(-1500.0, 1500.0), random.nextDouble(-1500.0, 1500.0), parent))
+            }
         }
         val platforms = stops.filterNot { it.isStation }.map { it.id }
         val services = listOf(
@@ -109,9 +114,11 @@ class PlannerPropertyTest {
         val repeats = trips.take(3).flatMapIndexed { index, trip ->
             List(4) { shifted(trip, "repeat$index-$it", random.nextInt(1, 30) * 60, random.nextInt(0, 3) * 480) }
         }
-        val transfers = List(random.nextInt(0, 4)) {
+        // Few enough places that rules for a station and for its bays often meet.
+        val ends = listOf("station", "bay0", "bay1", "depot", "s0", "s1")
+        val transfers = List(random.nextInt(0, 8)) {
             TransferRule(
-                platforms.random(random), platforms.random(random), TransferKind.entries.random(random),
+                ends.random(random), ends.random(random), TransferKind.entries.random(random),
                 random.nextInt(0, 6).takeIf { it > 0 }?.times(60),
             )
         }.distinctBy { it.fromStopId to it.toStopId }

@@ -12,6 +12,7 @@ import io.github.mislam09.dentontransit.core.trip
 import java.time.Duration
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ArriveByPlannerTest {
@@ -143,6 +144,47 @@ class ArriveByPlannerTest {
         val journey = plan(feed, "2027-02-01T08:40", from = "hub").single()
         assertEquals(listOf("two"), journey.trips())
         assertEquals(0, journey.walkSeconds)
+    }
+
+    @Test
+    fun `a rule for a station covers its bays, and a rule for one bay goes before it`() {
+        val stops = listOf(
+            stop("a"), stop("c", 9000.0), stop("hub", isStation = true), stop("bay1", 3000.0, parent = "hub"),
+            stop("bay2", 3010.0, parent = "hub"), stop("yard", isStation = true), stop("only", 3020.0, parent = "yard"),
+        )
+        fun canChange(from: String, to: String, vararg rules: TransferRule): Boolean {
+            val trips = listOf(
+                trip("in", call("a", "8:00"), call(from, "8:10")), trip("out", call(to, "8:15"), call("c", "8:30")),
+            )
+            val feed = feedOf(stops, trips, transfers = rules.toList())
+            return plan(feed, "2027-02-01T09:00").isNotEmpty()
+        }
+        val closed = TransferRule("hub", "hub", TransferKind.NOT_POSSIBLE, null)
+        val open = TransferRule("bay1", "bay2", TransferKind.RECOMMENDED, null)
+        assertTrue(canChange("bay1", "bay2"))
+        assertFalse(canChange("bay1", "bay2", closed))
+        // The order in the file does not matter.
+        assertTrue(canChange("bay1", "bay2", closed, open))
+        assertTrue(canChange("bay1", "bay2", open, closed))
+        assertFalse(canChange("bay2", "bay1", open, closed))
+        // A station with one bay is still a station.
+        val yardClosed = TransferRule("yard", "yard", TransferKind.NOT_POSSIBLE, null)
+        val onlyOpen = TransferRule("only", "only", TransferKind.RECOMMENDED, null)
+        assertTrue(canChange("only", "only", onlyOpen, yardClosed))
+    }
+
+    @Test
+    fun `bays of one station can be changed between even when they are far apart`() {
+        fun feed(parent: String?) = feedOf(
+            listOf(
+                stop("a"), stop("c", 9000.0), stop("hub", isStation = true),
+                stop("bay1", 3000.0, parent = parent), stop("bay2", 3700.0, parent = parent),
+            ),
+            listOf(trip("in", call("a", "8:00"), call("bay1", "8:10")), trip("out", call("bay2", "8:30"), call("c", "8:40"))),
+        )
+        // 700 m is 759 s on foot, past the limit of 600 s for a walk between unrelated stops.
+        assertEquals(emptyList(), plan(feed(parent = null), "2027-02-01T09:00"))
+        assertEquals(listOf("in", "out"), plan(feed(parent = "hub"), "2027-02-01T09:00").single().trips())
     }
 
     @Test

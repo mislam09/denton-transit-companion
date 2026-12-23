@@ -77,7 +77,11 @@ class JourneyOracle(private val feed: GtfsFeed, private val walking: WalkingMode
         val a = stops.getValue(from)
         val b = stops.getValue(to)
         val walk = if (from == to) 0 else walking.secondsBetween(a, b)
-        val rule = feed.transfers.firstOrNull { it.fromStopId == from && it.toStopId == to }
+        // A rule for a station covers its bays, unless another rule names the bays themselves.
+        val rule = feed.transfers
+            .filter { it.fromStopId in setOf(from, a.parentId) && it.toStopId in setOf(to, b.parentId) }
+            .groupBy { (if (it.fromStopId == from) 1 else 0) + (if (it.toStopId == to) 1 else 0) }
+            .maxByOrNull { it.key }?.value?.last()
         return when {
             rule?.kind == TransferKind.NOT_POSSIBLE -> null
             rule?.kind == TransferKind.TIMED -> 0 to 0
