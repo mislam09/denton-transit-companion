@@ -67,10 +67,11 @@ over, and runs only while the app is open. A new feed is checked first. It is re
 
 Then it replaces the old one in a single Room transaction. If the download, the check or the write fails, the old
 schedule stays in use, and the app tries again when it is next opened, when a connection returns or when the date
-changes. Until DCTA replaces a rejected feed, each of these attempts downloads it again. The home screen says when a feed
-was rejected. This is not stored, so after a restart it appears once the app has tried again. A schedule that DCTA
-publishes before it starts is kept on the phone and takes over on its first day, with or without a connection. Saved stops, routes and recent trips are kept separately. They survive an update even
-if DCTA removes the stop, and follow it by name if its id changes.
+changes. Until DCTA replaces a rejected feed, each of these attempts downloads it again. The home screen says when a
+feed was rejected. This is not stored, so after a restart it appears once the app has tried again. A schedule that DCTA
+publishes before it starts is kept on the phone and takes over on its first day, with or without a connection. Saved
+stops, routes and recent trips are kept separately. They survive an update even if DCTA removes the stop, and follow it
+by name if its id changes.
 
 **Service days.** Times past 24:00:00 belong to the previous service day, so just after midnight the app also looks at
 yesterday's trips. Times count from noon minus 12 hours in DCTA's time zone, as GTFS defines them, which keeps the
@@ -99,6 +100,8 @@ headsign beside it.
 - The feed has no transfer times or walking paths. Walks are estimated from straight-line distance, stretched by 30% and
   walked at 1.2 m/s, up to 10 minutes each. An arrival on foot is rounded up to the minute. Each change allows 2 minutes
   plus the walk. If DCTA adds `transfers.txt`, its rules for stops and stations take priority.
+- Search knows the names in DCTA's schedule, which gives directions as "EB" or "WB". "West Hickory Street" finds nothing,
+  "Hickory Street" does.
 - When DCTA publishes a schedule in advance, trips from its first day on can be planned only once it has taken over.
 - DCTA's feed has no GoZone on-demand service, so the app does not either.
 - Campus trips depend on stops named "UNT Transfer" and "Discovery Park". If DCTA renames them, that card says so and
