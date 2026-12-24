@@ -21,6 +21,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Developer builds and device tests leave an installed release and its saved data alone.
+            applicationIdSuffix = ".debug"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
