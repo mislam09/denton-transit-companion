@@ -67,6 +67,8 @@
     <string name="notice_ends_soon_text">Dates after that need a newer schedule from DCTA.</string>
     <string name="notice_not_checked">Last checked on %1$s</string>
     <string name="notice_not_checked_text">DCTA may have changed the schedule since then.</string>
+    <string name="notice_newer_unusable">DCTA has published a schedule that this app cannot use</string>
+    <string name="notice_newer_unusable_text">The times here are from the schedule before it and may be out of date.</string>
 
     <!-- Plan -->
     <string name="plan_title">Plan a trip</string>

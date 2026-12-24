@@ -10,6 +10,8 @@ import io.github.mislam09.dentontransit.core.planner.nextDateWithDirectRide
 import io.github.mislam09.dentontransit.data.Departure
 import io.github.mislam09.dentontransit.data.Schedule
 import io.github.mislam09.dentontransit.data.ScheduleState
+import io.github.mislam09.dentontransit.data.UpdateFailure
+import io.github.mislam09.dentontransit.data.UpdateState
 import io.github.mislam09.dentontransit.data.db.RecentTripEntity
 import io.github.mislam09.dentontransit.data.db.RouteEntity
 import io.github.mislam09.dentontransit.data.db.RouteUseEntity
@@ -21,9 +23,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -55,6 +60,9 @@ sealed interface ScheduleNotice {
     data class EndsSoon(val on: LocalDate) : ScheduleNotice
 
     data class NotChecked(val since: Instant) : ScheduleNotice
+
+    /** DCTA has published something newer that the app had to reject. */
+    data object NewerUnusable : ScheduleNotice
 }
 
 data class CampusCard(
@@ -90,8 +98,18 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
 
     private val now = container.clock.minutes()
 
-    private val notices = combine(repository.info, repository.nextStartsOn, schedule, now) { info, next, schedule, now ->
-        info?.let { noticesFor(schedule, next, Instant.ofEpochMilli(it.checkedAt), now) }.orEmpty()
+    /** Stays true while the app checks again or is offline, until a check succeeds. */
+    private val newerUnusable = container.updater.state.mapNotNull { update ->
+        when (update) {
+            is UpdateState.Done -> false
+            UpdateState.Failed(UpdateFailure.INVALID_FEED) -> true
+            else -> null
+        }
+    }.onStart { emit(false) }.distinctUntilChanged()
+
+    private val notices = combine(repository.info, repository.nextStartsOn, schedule, now, newerUnusable) {
+            info, next, schedule, now, newerUnusable ->
+        info?.let { noticesFor(schedule, next, Instant.ofEpochMilli(it.checkedAt), now, newerUnusable) }.orEmpty()
     }
 
     private val recentTrips = container.saved.observeTrips(RECENT_TRIPS)
@@ -141,6 +159,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         nextStartsOn: LocalDate?,
         checkedAt: Instant,
         now: Instant,
+        newerUnusable: Boolean,
     ): List<ScheduleNotice> {
         val today = schedule.time.dateOf(now)
         val calendar = schedule.calendar
@@ -150,10 +169,10 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
             today < calendar.firstDate -> ScheduleNotice.NotStarted(calendar.firstDate)
             calendar.activeOn(today).isEmpty() -> ScheduleNotice.NoServiceToday(today)
             next == null && today.plusDays(ENDS_SOON_DAYS) >= calendar.lastDate -> ScheduleNotice.EndsSoon(calendar.lastDate)
-            Duration.between(checkedAt, now) > CHECK_OVERDUE -> ScheduleNotice.NotChecked(checkedAt)
+            !newerUnusable && Duration.between(checkedAt, now) > CHECK_OVERDUE -> ScheduleNotice.NotChecked(checkedAt)
             else -> null
         }
-        return listOfNotNull(current, next)
+        return listOfNotNull(ScheduleNotice.NewerUnusable.takeIf { newerUnusable }, current, next)
     }
 
     private suspend fun campusCard(

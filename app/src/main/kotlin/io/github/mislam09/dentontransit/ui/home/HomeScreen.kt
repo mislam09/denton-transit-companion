@@ -100,6 +100,8 @@ private fun ScheduleNoticeCard(notice: ScheduleNotice, onOpen: () -> Unit) {
         is ScheduleNotice.NotChecked ->
             stringResource(R.string.notice_not_checked, formats.dateAndTime(notice.since)) to
                 R.string.notice_not_checked_text
+        ScheduleNotice.NewerUnusable ->
+            stringResource(R.string.notice_newer_unusable) to R.string.notice_newer_unusable_text
     }
     val aNewScheduleMayHelp = notice !is ScheduleNotice.NoServiceToday && notice !is ScheduleNotice.NextStarts
     Notice(

@@ -227,6 +227,24 @@ class TransitAppTest {
     }
 
     @Test
+    fun aNewerScheduleThatCannotBeUsedIsAnnouncedUntilOneCan() {
+        val broken = AtomicBoolean(false)
+        val snapshot = SnapshotSource()
+        open(at = "2027-01-13T08:05") { known, destination ->
+            snapshot.fetch(known, destination).also { if (broken.get()) destination.writeText("damaged") }
+        }
+        waitFor("Next scheduled direct trips today")
+        compose.onNodeWithText("cannot use", substring = true).assertDoesNotExist()
+        broken.set(true)
+        container!!.updater.update()
+        waitFor("DCTA has published a schedule that this app cannot use")
+        compose.onNodeWithText("Next scheduled direct trips today").assertIsDisplayed()
+        broken.set(false)
+        container!!.updater.update()
+        compose.waitUntilDoesNotExist(hasText("cannot use", substring = true), TIMEOUT_MS)
+    }
+
+    @Test
     fun aScheduleThatIsWaitingIsAnnouncedBesideAHoliday() {
         open(at = "2026-12-25T08:00")
         waitFor("No service on Fri, Dec 25")
