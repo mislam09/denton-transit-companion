@@ -38,6 +38,28 @@ class PlaceSearchTest {
     }
 
     @Test
+    fun `street, st, and and at may be typed although the stop name has none`() {
+        val corners = PlaceSearch(
+            listOf(
+                Searchable(1, "Hickory @ Fry"),
+                Searchable(2, "WB Oak @ Fry"),
+                Searchable(3, "Hickory St @ Locust St"),
+                Searchable(4, "DP141"),
+            ),
+        )
+        assertEquals(listOf(1, 2), corners.search("Fry Street"))
+        assertEquals(listOf(1, 2), corners.search("fry st"))
+        assertEquals(listOf(2), corners.search("Oak and Fry"))
+        assertEquals(listOf(1), corners.search("Hickory at Fry"))
+        assertEquals(listOf(3, 1), corners.search("Hickory St"), "a name that has the word comes first")
+        assertEquals(listOf(3), corners.search("st"), "on its own the word still counts")
+        assertEquals(emptyList(), corners.search("Elm Street"))
+    }
+
+    @Test
+    fun `a code may be typed with a space`() = assertEquals(listOf(5), search.search("R 7"))
+
+    @Test
     fun `a blank query finds nothing and a limit is respected`() {
         assertEquals(emptyList(), search.search("  @ "))
         assertEquals(1, search.search("b", limit = 1).size)
