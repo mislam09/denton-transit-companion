@@ -71,6 +71,21 @@ class GtfsReaderTest {
     }
 
     @Test
+    fun `a bay without wheelchair information has that of its station`() {
+        tables["stops"] = """
+            stop_id,stop_name,stop_lat,stop_lon,location_type,parent_station,wheelchair_boarding
+            hub,Hub,33.2100,-97.1400,1,,1
+            a,Bay A,33.2100,-97.1400,0,hub,0
+            b,Bay B,33.2200,-97.1400,0,hub,2
+            c,Third,33.2400,-97.1400,0,,
+        """.trimIndent()
+        val access = read().feed.stops.associate { it.id to it.wheelchair }
+        assertEquals(WheelchairAccess.ACCESSIBLE, access["a"])
+        assertEquals(WheelchairAccess.NOT_ACCESSIBLE, access["b"])
+        assertEquals(WheelchairAccess.UNKNOWN, access["c"])
+    }
+
+    @Test
     fun `times after midnight stay on their service day`() {
         tables["stop_times"] = """
             trip_id,stop_id,stop_sequence,arrival_time,departure_time

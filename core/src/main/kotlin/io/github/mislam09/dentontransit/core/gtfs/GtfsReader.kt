@@ -136,7 +136,16 @@ object GtfsReader {
             }
             if (stops.isEmpty()) throw InvalidFeedException("The schedule lists no stops.")
             return stops.mapValues { (_, stop) ->
-                if (stop.parentId == null || stops[stop.parentId]?.isStation == true) stop else stop.copy(parentId = null)
+                val station = stops[stop.parentId]?.takeIf(Stop::isStation)
+                stop.copy(
+                    parentId = station?.id,
+                    // GTFS: a bay that says nothing about wheelchairs is like its station.
+                    wheelchair = if (stop.wheelchair == WheelchairAccess.UNKNOWN && station != null) {
+                        station.wheelchair
+                    } else {
+                        stop.wheelchair
+                    },
+                )
             }
         }
 

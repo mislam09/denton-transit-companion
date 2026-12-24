@@ -2,6 +2,7 @@ package io.github.mislam09.dentontransit.core
 
 import io.github.mislam09.dentontransit.core.gtfs.Stop
 import io.github.mislam09.dentontransit.core.gtfs.StopTime
+import io.github.mislam09.dentontransit.core.gtfs.WheelchairAccess
 import io.github.mislam09.dentontransit.core.places.CampusPlaces
 import io.github.mislam09.dentontransit.core.planner.ArriveByPlanner
 import io.github.mislam09.dentontransit.core.planner.Journey
@@ -80,6 +81,14 @@ class DctaScheduleTest {
         // Both directions carry the same sign, so the sign cannot be the destination.
         val outbound = feed.trips.first { it.headsign == "Discovery Prk" && it.stopTimes.last().stopId == "839387" }
         assertEquals("Discovery Park", names.destination(outbound))
+    }
+
+    @Test
+    fun `every bay and platform of DDTC is wheelchair accessible`() {
+        val station = feed.stops.single { it.name == "DDTC" }
+        val access = feed.stops.filter { it.parentId == station.id }.associate { it.name to it.wheelchair }
+        assertEquals(WheelchairAccess.ACCESSIBLE, access["DDTC Rail"])
+        assertEquals(setOf(WheelchairAccess.ACCESSIBLE), access.values.toSet())
     }
 
     @Test
