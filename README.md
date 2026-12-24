@@ -46,6 +46,9 @@ cd denton-transit-companion
 ./gradlew :app:assembleRelease     # app/build/outputs/apk/release/app-release.apk
 ```
 
+The debug build and the device tests use their own application id, so they leave an installed release and what is saved
+in it alone.
+
 ## How it works
 
 ```
@@ -54,7 +57,8 @@ cd denton-transit-companion
 ```
 
 **Import.** The app asks DCTA's server for the feed with the `ETag` of the copy it has, so an unchanged schedule is not
-downloaded again. It checks at most every 12 hours, when the app is open. A new feed is checked first. It is rejected if
+downloaded again. After a successful check the next automatic one is due 12 hours later, or when a stored schedule takes
+over, and runs only while the app is open. A new feed is checked first. It is rejected if
 
 - a row of its calendar cannot be read or ends before it starts,
 - more than 1% of the trips it mentions are unusable, for instance because their route or a stop is missing or their
@@ -62,8 +66,10 @@ downloaded again. It checks at most every 12 hours, when the app is open. A new 
 - a route or service that its trips belong to has no usable trip left.
 
 Then it replaces the old one in a single Room transaction. If the download, the check or the write fails, the old
-schedule stays in use. A schedule that DCTA publishes before it starts is kept on the phone and takes over on its first
-day, with or without a connection. Saved stops, routes and recent trips are kept separately. They survive an update even
+schedule stays in use, and the app tries again when it is next opened, when a connection returns or when the date
+changes. Until DCTA replaces a rejected feed, each of these attempts downloads it again. The home screen says when a feed
+was rejected. This is not stored, so after a restart it appears once the app has tried again. A schedule that DCTA
+publishes before it starts is kept on the phone and takes over on its first day, with or without a connection. Saved stops, routes and recent trips are kept separately. They survive an update even
 if DCTA removes the stop, and follow it by name if its id changes.
 
 **Service days.** Times past 24:00:00 belong to the previous service day, so just after midnight the app also looks at
