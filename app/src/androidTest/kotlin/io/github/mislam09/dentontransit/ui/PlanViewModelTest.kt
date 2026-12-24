@@ -10,6 +10,7 @@ import io.github.mislam09.dentontransit.central
 import io.github.mislam09.dentontransit.closeAfter
 import io.github.mislam09.dentontransit.core.planner.Journey
 import io.github.mislam09.dentontransit.core.planner.TimeConstraint
+import io.github.mislam09.dentontransit.data.db.RecentTripEntity
 import io.github.mislam09.dentontransit.inMemoryDatabase
 import io.github.mislam09.dentontransit.ui.plan.PlanState
 import io.github.mislam09.dentontransit.ui.plan.PlanViewModel
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
@@ -74,6 +76,29 @@ class PlanViewModelTest {
         val more = await { it.found!!.journeys.size > evening.journeys.size }.found!!
         assertEquals(more.journeys.sortedByDescending(Journey::departure), more.journeys)
         assertEquals(evening.journeys.first(), more.journeys.first())
+    }
+
+    @Test
+    fun onlyAChosenTimeReplacesTheStoredClassTime() = runBlocking(Dispatchers.Main) {
+        val (main, discoveryPark) = "4216846" to "839387"
+        suspend fun trip() = container.saved.recentTrip(main, discoveryPark)
+        suspend fun storedAfter(moment: Instant) =
+            withTimeout(30_000) { container.saved.observeTrips(1).first { it.single().lastUsedAt == moment.toEpochMilli() } }
+        container.saved.recordTrip(
+            RecentTripEntity(main, discoveryPark, "UNT Transfer", "Discovery Park", arriveByMinute = 600, lastUsedAt = 1),
+        )
+        container.updater.update()
+        await { true }
+        viewModel.setFrom(main)
+        viewModel.setTo(discoveryPark)
+        assertEquals(LocalTime.of(14, 30), await { it.found != null }.time)
+        storedAfter(clock.now)
+        assertEquals(600, trip()?.arriveByMinute)
+
+        clock.now = central("2026-12-23T13:04")
+        viewModel.setTime(LocalTime.of(15, 0))
+        storedAfter(clock.now)
+        assertEquals(900, trip()?.arriveByMinute)
     }
 
     private fun stopNamed(name: String) = viewModel.state.value!!.schedule.stops.values.single { it.name == name }.id

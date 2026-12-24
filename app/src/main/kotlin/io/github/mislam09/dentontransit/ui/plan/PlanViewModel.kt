@@ -165,8 +165,10 @@ class PlanViewModel(private val container: AppContainer, private val saved: Save
         )
     }
 
+    /** The arrival time is kept only if the user chose it, because Home offers it as the class time from then on. */
     private suspend fun remember(from: Stop, to: Stop, state: PlanState) {
-        val minute = (state.time.toSecondOfDay() / 60).takeIf { state.constraint == TimeConstraint.ARRIVE_BY }
+        val chosen = state.constraint == TimeConstraint.ARRIVE_BY && saved.get<String>(TIME) != null
+        val minute = (state.time.toSecondOfDay() / 60).takeIf { chosen }
         container.saved.recordTrip(
             RecentTripEntity(from.id, to.id, from.name, to.name, minute, container.clock.millis()),
         )
