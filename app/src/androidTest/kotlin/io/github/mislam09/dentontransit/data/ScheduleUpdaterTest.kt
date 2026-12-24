@@ -20,6 +20,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import java.io.File
 import java.io.IOException
+import java.nio.file.FileSystemException
 import java.time.Duration
 import java.time.LocalDate
 import kotlin.test.Test
@@ -92,6 +93,7 @@ class ScheduleUpdaterTest {
                 file.writeText("<html>Sign in to Wi-Fi</html>")
                 FetchResult.Downloaded(FeedValidators("\"portal\"", null))
             } to UpdateFailure.INVALID_FEED,
+            FeedSource { _, file -> throw FileSystemException(file.path) } to UpdateFailure.STORAGE,
         )
         for ((failing, reason) in failures) {
             source = failing

@@ -7,6 +7,7 @@ import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.nio.file.FileSystemException
 import kotlin.coroutines.coroutineContext
 
 /** What the server said about the copy of the feed it last sent, returned to it to ask for changes only. */
@@ -24,6 +25,7 @@ class FeedServerException(val status: Int) : IOException("The server answered wi
 fun interface FeedSource {
     /**
      * Writes the current feed to [destination], unless it is still the one described by [known].
+     * @throws FileSystemException when [destination] cannot be written.
      * @throws IOException when the feed cannot be fetched whole.
      */
     suspend fun fetch(known: FeedValidators?, destination: File): FetchResult
@@ -57,7 +59,7 @@ class HttpFeedSource(private val url: String) : FeedSource {
         val expected = connection.contentLengthLong
         var received = 0L
         connection.inputStream.use { input ->
-            destination.outputStream().use { output ->
+            storing(destination) { destination.outputStream() }.use { output ->
                 val buffer = ByteArray(BUFFER_BYTES)
                 while (true) {
                     coroutineContext.ensureActive()
@@ -65,11 +67,18 @@ class HttpFeedSource(private val url: String) : FeedSource {
                     if (count == -1) break
                     received += count
                     if (received > MAXIMUM_BYTES) throw IOException("The feed is larger than $MAXIMUM_BYTES bytes")
-                    output.write(buffer, 0, count)
+                    storing(destination) { output.write(buffer, 0, count) }
                 }
             }
         }
         if (expected >= 0 && received != expected) throw IOException("Received $received of $expected bytes")
+    }
+
+    /** Runs a [step] that only touches storage. A full phone gives a plain [IOException], as a lost connection does. */
+    private inline fun <T> storing(file: File, step: () -> T): T = try {
+        step()
+    } catch (e: IOException) {
+        throw FileSystemException(file.path, null, e.message).apply { initCause(e) }
     }
 
     private companion object {

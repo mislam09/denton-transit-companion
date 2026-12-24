@@ -6,9 +6,11 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
+import java.io.File
 import java.io.IOException
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.nio.file.FileSystemException
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -65,12 +67,24 @@ class HttpFeedSourceTest {
     }
 
     @Test
+    fun `a file that cannot be opened or written is told apart from a lost connection`() = runTest {
+        respond = {
+            it.sendResponseHeaders(200, body.size.toLong())
+            it.responseBody.write(body)
+        }
+        assertFailsWith<FileSystemException> { source.fetch(null, File(folder.root, "missing/feed.zip")) }
+        val full = File("/dev/full") // Linux has a file that behaves like one on a full disk.
+        if (full.exists()) assertFailsWith<FileSystemException> { source.fetch(null, full) }
+    }
+
+    @Test
     fun `a connection that drops partway is a failure`() = runTest {
         respond = {
             it.sendResponseHeaders(200, body.size.toLong())
             it.responseBody.write(body, 0, 1000)
             it.responseBody.flush()
         }
-        assertFailsWith<IOException> { source.fetch(null, folder.newFile()) }
+        val dropped = assertFailsWith<IOException> { source.fetch(null, folder.newFile()) }
+        assertEquals(false, dropped is FileSystemException)
     }
 }
