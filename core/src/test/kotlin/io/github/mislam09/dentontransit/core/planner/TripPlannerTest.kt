@@ -53,6 +53,18 @@ class TripPlannerTest {
     }
 
     @Test
+    fun `a timetable without trips finds nothing`() {
+        val empty = TripPlanner(
+            Timetable(listOf(stop("a"), stop("b", 5000.0)), emptyList(), emptyList(), timetable.calendar, timetable.time),
+        )
+        for (constraint in TimeConstraint.entries) {
+            val result = failure(empty.plan(request("2027-01-13", "09:30", constraint), Instant.EPOCH))
+            assertEquals(NoJourneyReason.NoConnection, result.reason)
+            assertEquals(null, result.nextDate)
+        }
+    }
+
+    @Test
     fun `trips that have left are not offered`() {
         val now = central("2027-01-13T09:01")
         assertEquals(

@@ -202,14 +202,23 @@ class ScheduleRepository(private val database: TransitDatabase, private val scop
                 time = time,
                 latestStopTime = info.latestStopTime,
                 loadTimetable = scope.async(Dispatchers.Default, CoroutineStart.LAZY) {
-                    loadTimetable(stops.values.toList(), calendar, time)
+                    loadTimetable(info.importedAt, stops.values.toList(), calendar, time)
                 },
             ),
         )
     }
 
-    private suspend fun loadTimetable(stops: List<Stop>, calendar: ServiceCalendar, time: ServiceTime): Timetable =
+    /** Has no trips if another import has replaced the one of [importedAt] since. The screen then reloads. */
+    private suspend fun loadTimetable(
+        importedAt: Long,
+        stops: List<Stop>,
+        calendar: ServiceCalendar,
+        time: ServiceTime,
+    ): Timetable =
         database.withTransaction {
+            if (dao.info()?.importedAt != importedAt) {
+                return@withTransaction Timetable(stops, emptyList(), emptyList(), calendar, time)
+            }
             val stopTimes = dao.stopTimes().groupBy(StopTimeEntity::tripNumber)
             Timetable(
                 stops = stops,

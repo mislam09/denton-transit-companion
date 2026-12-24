@@ -16,6 +16,8 @@ import io.github.mislam09.dentontransit.core.gtfs.WheelchairAccess
 import io.github.mislam09.dentontransit.core.planner.ArriveByPlanner
 import io.github.mislam09.dentontransit.core.planner.Journey
 import io.github.mislam09.dentontransit.core.planner.Timetable
+import io.github.mislam09.dentontransit.core.planner.directRides
+import io.github.mislam09.dentontransit.core.planner.nextDateWithDirectRide
 import io.github.mislam09.dentontransit.CENTRAL
 import io.github.mislam09.dentontransit.data.db.NextScheduleEntity
 import io.github.mislam09.dentontransit.data.db.RecentTripEntity
@@ -103,6 +105,26 @@ class ScheduleStorageTest {
             assertTrue(expected.isNotEmpty(), "$from to $to")
             assertEquals(expected, plan(stored, from, to), "$from to $to")
         }
+    }
+
+    @Test
+    fun aTimetableFirstNeededAfterAnotherImportHasNoTripsAndTheNextScheduleHasItsOwn() = runBlocking {
+        import(smallFeed())
+        val replaced = repository.ready()
+        import(snapshotFeed, at = central("2026-12-23T13:00"))
+        val timetable = replaced.timetable()
+        val (from, to) = timetable.place("a")!! to timetable.place("c")!!
+        assertEquals(emptyList(), timetable.directRides(from, to, central("2027-02-05T00:00"), central("2027-02-07T00:00")))
+        assertNull(timetable.nextDateWithDirectRide(from, to, LocalDate.of(2027, 2, 1)))
+
+        val current = withTimeout(30_000) {
+            repository.schedule.first { it is ScheduleState.Ready && it.schedule.stops.size == 156 }
+        } as ScheduleState.Ready
+        val stored = current.schedule.timetable()
+        val rides = stored.directRides(
+            stored.place("4216846")!!, stored.place("839387")!!, central("2027-01-13T00:00"), central("2027-01-14T00:00"),
+        )
+        assertEquals(60, rides.size)
     }
 
     @Test
